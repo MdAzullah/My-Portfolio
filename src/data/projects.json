@@ -1,0 +1,47 @@
+[
+  {
+    "id": 1,
+    "title": "File Search Tool",
+    "description": "A high-performance file search utility built with C++ that efficiently searches through directories and files using advanced algorithms.",
+    "tech": ["C++", "File Systems", "Algorithms"],
+    "category": "C++",
+    "github": "https://github.com/MdAzullah/multi-thread-file-search",
+    "image": "https://images.pexels.com/photos/577585/pexels-photo-577585.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": 2,
+    "title": "Bank Management System",
+    "description": "A comprehensive banking application with user authentication, transaction management, and account operations built with C++.",
+    "tech": ["C++", "OOP", "File Handling"],
+    "category": "C++",
+    "github": "https://github.com/MdAzullah/Bank-management-system",
+    "image": "https://images.pexels.com/photos/259209/pexels-photo-259209.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": 3,
+    "title": "IoT Smart Home System",
+    "description": "An IoT-based home automation system with ESP32, integrating sensors and actuators for remote monitoring and control.",
+    "tech": ["IoT", "ESP32", "Python", "MQTT"],
+    "category": "IoT",
+    "github": "https://github.com/azizullah",
+    "image": "https://images.pexels.com/photos/1457842/pexels-photo-1457842.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": 4,
+    "title": "Machine Learning Predictor",
+    "description": "A machine learning model for predictive analysis using Python, scikit-learn, and TensorFlow.",
+    "tech": ["Python", "ML", "TensorFlow"],
+    "category": "Python",
+    "github": "https://github.com/azizullah",
+    "image": "https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": 5,
+    "title": "PCB Design for Sensor Module",
+    "description": "Custom PCB design for a multi-sensor module with power management and signal conditioning circuits.",
+    "tech": ["PCB Design", "KiCad", "Electronics"],
+    "category": "IoT",
+    "github": "https://github.com/azizullah",
+    "image": "https://images.pexels.com/photos/442152/pexels-photo-442152.jpeg?auto=compress&cs=tinysrgb&w=800"
+  }
+]
