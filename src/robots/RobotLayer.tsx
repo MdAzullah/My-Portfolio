@@ -21,9 +21,9 @@ const LANDING_ZONE = 140; // px from the pad where final approach starts
 const ARM_L1 = 250;
 const ARM_L2 = 250;
 const ARM_VIEW_YAW = 0.3; // must match buildArm view rotation.y (foreshortening compensation)
-const SURVEY_PASS_S = 0.75; // one mapping pass; 2 passes + turn < 2 s
-const SURVEY_TURN_S = 0.2;
-const PHOTO_EVERY_S = 0.09; // survey camera trigger interval
+const SURVEY_PASS_S = 1.3; // one mapping pass (slowed on request: total ≈ 3 s)
+const SURVEY_TURN_S = 0.4;
+const PHOTO_EVERY_S = 0.14; // survey camera trigger interval
 
 const INTERACTIVE = 'a, button, [data-scan]';
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
