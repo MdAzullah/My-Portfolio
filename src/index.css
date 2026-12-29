@@ -86,11 +86,30 @@
 
   /* target lock drawn by the robot layer around what the drone follows */
   .target-lock { will-change: transform; }
-  .target-lock > i { position: absolute; width: 10px; height: 10px; border: 0 solid #FF6A13; }
-  .target-lock > i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
-  .target-lock > i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
-  .target-lock > i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
-  .target-lock > i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+  .target-lock i { position: absolute; width: 10px; height: 10px; border: 0 solid #FF6A13; }
+  .target-lock i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+  .target-lock i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+  .target-lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+  .target-lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+  /* centre cross shows only on the free reticle (square); range tag under the bottom-right corner */
+  .target-lock b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 1px solid #FF6A13; transform: rotate(45deg); }
+  .target-lock > span {
+    position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap;
+    font: 500 10px/1 "IBM Plex Mono", monospace; letter-spacing: 0.06em; color: #8E989C;
+  }
+  .target-lock.locked > span { color: #FF6A13; }
+  .target-lock.on-el b { display: none; }
+  .target-lock.locked i { animation: lock-snap 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes lock-snap { from { border-color: #fff; transform: scale(1.6); } }
+  /* waypoint dropped on click */
+  .wp-mark { width: 0; height: 0; }
+  .wp-mark::before, .wp-mark::after { content: ''; position: absolute; border: 1.5px solid #FF6A13; opacity: 0; }
+  .wp-mark::before { width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); }
+  .wp-mark::after { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+  .wp-mark.go::before { animation: wp-drop 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+  .wp-mark.go::after { animation: wp-ring 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes wp-drop { 0% { opacity: 1; transform: rotate(45deg) scale(1.8); } 40% { opacity: 1; transform: rotate(45deg) scale(1); } 100% { opacity: 0; transform: rotate(45deg) scale(1); } }
+  @keyframes wp-ring { from { opacity: 0.8; transform: scale(0.2); } to { opacity: 0; transform: scale(1); } }
 
   .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
 }

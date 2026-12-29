@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildAntenna, buildArm, buildBlock, buildDog, buildDrone, buildPackage, buildPlane, buildRover, makeBeam, makeRing, makeShadow } from './models';
 import { modestDevice, robotStore } from './store';
 import { PFD } from '../components/Pfd';
+import { snoise } from '../lib/noise';
 
 // ---------- Drone tuning (PD controller, screen pixels) ----------
 const KP = 9; // spring gain (1/s²): higher = snappier
@@ -54,12 +55,16 @@ export default function RobotLayer() {
   const cornerRef = useRef<HTMLDivElement>(null);
   const lockRef = useRef<HTMLDivElement>(null);
   const tetherRef = useRef<SVGLineElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
     const spot = spotRef.current!;
     const cornerPad = cornerRef.current!;
     const lock = lockRef.current!;
+    const lockTag = lock.querySelector('span')!;
+    const lockRing = lock.firstElementChild as HTMLElement;
+    const mark = markRef.current!;
     const tether = tetherRef.current!;
     let renderer: THREE.WebGLRenderer;
     try {
@@ -154,7 +159,7 @@ export default function RobotLayer() {
 
     // ---------- input ----------
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    const pointer = { x: 0, y: 0, has: false, last: 0, el: null as Element | null };
+    const pointer = { x: 0, y: 0, has: false, last: 0, moved: 0, el: null as Element | null };
     let tap: (Pt & { until: number }) | null = null;
     let lastScrollY = window.scrollY;
     let scrollVel = 0;
@@ -165,9 +170,19 @@ export default function RobotLayer() {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       pointer.has = true;
-      pointer.last = performance.now();
+      pointer.last = pointer.moved = performance.now();
       pointer.el = (e.target as Element | null)?.closest?.(INTERACTIVE) ?? null;
       dirty = true;
+    };
+    // click anywhere: mark the spot as a waypoint (visual acknowledgement only)
+    let dogClick: { x: number; y: number; t: number } | null = null;
+    const onMouseDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || robotStore.get().parked) return;
+      dogClick = { x: e.clientX, y: e.clientY, t: performance.now() };
+      mark.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      mark.classList.remove('go');
+      void mark.offsetWidth; // restart the CSS animation
+      mark.classList.add('go');
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') return;
@@ -213,7 +228,7 @@ export default function RobotLayer() {
     const startOn = heroPad() && heroPad()!.getBoundingClientRect().width > 0 ? heroPad()! : cornerPad;
     const D = {
       ...padPoint(startOn),
-      vx: 0, vy: 0, ax: 0, ay: 0, roll: 0, pitch: 0, yaw: 0, rpm: 0, hdg: 0, spool: 0, sh: 0,
+      vx: 0, vy: 0, ax: 0, ay: 0, roll: 0, pitch: 0, yaw: 0, rpm: 0, hdg: 0, spool: 0, sh: 0, wind: 0, loiter: 0,
       landed: true as boolean,
       on: startOn as Element | null,
     };
@@ -238,7 +253,7 @@ export default function RobotLayer() {
     let pfdMode = '';
     let pfdAtt = '';
     // target lock: brackets on what the drone is following, dashed line from its camera
-    const L = { x: 0, y: 0, w: 36, h: 36, k: 0, o: 0, placed: false };
+    const L = { x: 0, y: 0, w: 36, h: 36, k: 0, o: 0, placed: false, locked: false, dash: 0, range: 0 };
 
     const updateDrone = (dt: number, now: number) => {
       const parked = robotStore.get().parked;
@@ -289,6 +304,13 @@ export default function RobotLayer() {
         }
       } else target = { x: pointer.x + HOVER_OFFSET.x, y: pointer.y + HOVER_OFFSET.y };
 
+      // loiter: once the mouse rests, the drone holds station loosely, wandering a little like a real hover
+      const resting = !coarse && !mission && !landOn && pointer.has && now - pointer.moved > 900;
+      D.loiter = damp(D.loiter, resting ? 1 : 0, resting ? 0.8 : 4, dt);
+      if (target && D.loiter > 0.01) {
+        target = { x: target.x + snoise(now * 0.00035, 15) * 28 * D.loiter, y: target.y + snoise(now * 0.0004, 16) * 16 * D.loiter };
+      }
+
       if (landOn) {
         if (D.landed && D.on === landOn) {
           Object.assign(D, padPoint(landOn), { vx: 0, vy: 0, ax: 0, ay: 0 });
@@ -311,11 +333,15 @@ export default function RobotLayer() {
       if (!D.landed && target && D.spool <= 0) {
         const steps = 4;
         const h = dt / steps;
+        // gusty wind: slow drift plus short gusts; calms on final approach so landings stay precise
+        D.wind = damp(D.wind, landOn || mission ? 0 : 1, 2, dt);
+        const wx = (snoise(now * 0.00022, 11) * 150 + snoise(now * 0.0011, 12) * 80) * D.wind;
+        const wy = (snoise(now * 0.0003, 13) * 60 + snoise(now * 0.0013, 14) * 45) * D.wind;
         for (let i = 0; i < steps; i++) {
           D.ax = KP * (target.x - D.x) - KD * D.vx;
           D.ay = KP * (target.y - D.y) - KD * D.vy;
-          D.vx += D.ax * h;
-          D.vy += D.ay * h;
+          D.vx += (D.ax + wx) * h;
+          D.vy += (D.ay + wy) * h;
           const sp = Math.hypot(D.vx, D.vy);
           if (sp > speedCap) {
             D.vx *= speedCap / sp;
@@ -339,15 +365,15 @@ export default function RobotLayer() {
       const flying = !D.landed && D.spool <= 0;
       D.roll = damp(D.roll, flying ? clamp(D.ax * TILT_PER_ACCEL, -MAX_TILT, MAX_TILT) : 0, 12, dt);
       D.pitch = damp(D.pitch, flying ? clamp(D.ay * TILT_PER_ACCEL * 0.6, -MAX_TILT / 2, MAX_TILT / 2) : 0, 12, dt);
-      D.yaw = damp(D.yaw, flying ? clamp(D.vx / MAX_SPEED, -1, 1) * 0.4 : 0, 3, dt); // turns gently into the direction of travel
+      D.yaw = damp(D.yaw, flying ? clamp(D.vx / MAX_SPEED, -1, 1) * 0.4 + snoise(now * 0.0003, 17) * 0.35 * D.loiter : 0, 3, dt); // turns gently into the direction of travel
       const climb = Math.max(0, -D.vy);
       D.rpm = damp(D.rpm, D.landed ? 0 : 32 + Math.min(45, accel * 0.006) + climb * 0.02, D.landed ? 2.5 : D.spool > 0 ? 9 : 6, dt);
       if (speed > 8) D.hdg = ((Math.atan2(D.vx, -D.vy) * 180) / Math.PI + 360) % 360;
 
       // hover drift: two incommensurate sines read as air, not a metronome
       const drift = flying ? 1 : 0;
-      const bx = drift * (Math.sin(now * 0.0017) * 1.6);
-      const by = drift * (Math.sin(now * 0.0021) * 2.6 + Math.sin(now * 0.0037 + 1) * 1.4);
+      const bx = drift * snoise(now * 0.0016, 18) * 2;
+      const by = drift * (snoise(now * 0.0019, 19) * 3 + snoise(now * 0.006, 20) * 0.8);
       const lift = D.spool > 0 ? (1 - D.spool / SPOOL_UP_S) * -4 : 0;
       drone.root.position.set(D.x + bx, -(D.y + by + lift), 300);
       drone.body.rotation.set(D.pitch, D.yaw, -D.roll);
@@ -380,14 +406,29 @@ export default function RobotLayer() {
       } else L.k = damp(L.k, 0, 7, dt);
       L.o = damp(L.o, showLock ? 1 : 0, showLock ? 8 : 12, dt);
       if (L.o < 0.01) L.placed = false;
-      const pad = (1 - L.k) * 10; // brackets close in as the drone settles on station
+      const pad = (1 - L.k) * 12; // brackets close in as the drone settles on station
+      const spin = smallEl ? 0 : (1 - L.k) * 90; // free reticle turns into alignment while acquiring
       lock.style.transform = `translate3d(${L.x - pad}px, ${L.y - pad}px, 0)`;
+      lockRing.style.transform = spin > 0.1 ? `rotate(${spin}deg)` : '';
+      lock.classList.toggle('on-el', !!smallEl);
+      if (!L.locked && L.k > 0.85) {
+        L.locked = true;
+        lock.classList.remove('locked');
+        void lock.offsetWidth;
+        lock.classList.add('locked');
+      } else if (L.locked && L.k < 0.5) {
+        L.locked = false;
+        lock.classList.remove('locked');
+      }
+      L.range = Math.hypot(L.x + L.w / 2 - gw.x, L.y + L.h / 2 + gw.y);
       lock.style.width = `${L.w + pad * 2}px`;
       lock.style.height = `${L.h + pad * 2}px`;
       lock.style.opacity = `${L.o * (0.55 + L.k * 0.45)}`;
       const tOp = L.o * (scanEl ? 0 : 0.55);
       tether.style.opacity = `${tOp}`;
       if (tOp > 0.01) {
+        L.dash = (L.dash - dt * 40) % 64; // data flowing down the link
+        tether.style.strokeDashoffset = `${L.dash}`;
         tether.setAttribute('x1', `${gw.x}`);
         tether.setAttribute('y1', `${-gw.y}`);
         tether.setAttribute('x2', `${L.x + L.w / 2}`);
@@ -442,6 +483,7 @@ export default function RobotLayer() {
         if (tel.alt) tel.alt.textContent = `${Math.round(Math.max(0, H - D.y))}`.padStart(4, ' ');
         if (tel.spd) tel.spd.textContent = `${Math.round(speed)}`.padStart(4, ' ');
         if (tel.hdg) tel.hdg.textContent = `${Math.round(D.hdg)}`.padStart(3, '0');
+        if (L.o > 0.05) lockTag.textContent = `${L.locked ? 'LOCK' : 'ACQ'} ${Math.round(L.range)}`;
         if (heroVisible) {
           if (pfd.spd) pfd.spd.textContent = `${Math.round(speed)}`;
           if (pfd.alt) pfd.alt.textContent = `${Math.round(Math.max(0, H - D.y))}`;
@@ -455,55 +497,168 @@ export default function RobotLayer() {
     dog.root.scale.setScalar(76);
     const dogShadow = makeShadow(0.6);
     scene.add(dogShadow, dog.root);
-    const G = { phase: 'wait' as 'wait' | 'walk' | 'sit', t: 0, sit: 0, walk: 0, yaw: 0.9, pitch: 0 };
+    type DogMode = 'sit' | 'stand' | 'walk' | 'scan' | 'bow';
+    const G = {
+      phase: 'wait' as 'wait' | 'live',
+      mode: 'walk' as DogMode,
+      modeT: 0,
+      modeDur: 0,
+      x: 280, // offset from the bay centre; enters from the right
+      tx: 0,
+      v: 0,
+      face: 0, // 0 = facing left (toward the fact sheet), 1 = facing right
+      turn: 0,
+      sit: 0,
+      bow: 0,
+      walk: 0,
+      yaw: 0.9,
+      pitch: 0,
+      blinkAt: 0,
+      shuffle: { leg: -1, t: 0 },
+      nextShuffle: 2,
+      seed: Math.random() * 1000,
+    };
+    const DOG_TURN = Math.PI - 1.1; // root yaw that mirrors the three-quarter view to face right
+    const pickMode = (r: number) => {
+      // weighted choice of what to do next, each with its own duration
+      const roll = Math.random();
+      if (roll < 0.34) return { mode: 'sit' as const, dur: 4 + Math.random() * 5 };
+      if (roll < 0.52) return { mode: 'stand' as const, dur: 2.5 + Math.random() * 3 };
+      if (roll < 0.8) {
+        let tx = -30 + Math.random() * 300;
+        if (Math.abs(tx - G.x) < 70) tx = G.x > 120 ? G.x - 120 : G.x + 120;
+        G.tx = clamp(tx, -30, r);
+        return { mode: 'walk' as const, dur: 12 };
+      }
+      return { mode: 'scan' as const, dur: 2.6 + Math.random() * 1.5 };
+    };
     const updateDog = (dt: number, now: number) => {
       const bay = query('[data-bay="dog"]');
       const r = bay ? rectOf(bay) : undefined;
       dog.root.visible = dogShadow.visible = !!r && onScreen(r, H);
       if (!r || !dog.root.visible) return false;
       const parked = robotStore.get().parked;
-      if (G.phase === 'wait' && r.top < H * 0.85) G.phase = parked ? 'sit' : 'walk';
+      if (G.phase === 'wait' && r.top < H * 0.85) {
+        G.phase = 'live';
+        if (parked) Object.assign(G, { x: 0, mode: 'sit', sit: 1 });
+        else Object.assign(G, { mode: 'walk', tx: 0, modeDur: 12 });
+      }
       if (G.phase === 'wait') {
         dog.root.visible = dogShadow.visible = false;
         return false;
       }
-      let offset = 0;
-      const walking = G.phase === 'walk';
-      if (walking) {
-        G.t += dt;
-        const k = clamp(G.t / 1.8, 0, 1);
-        offset = (1 - ease(k)) * 280;
-        G.walk += dt * 9 * (0.4 + 0.6 * (1 - k)); // slows its stride as it arrives
-        if (k >= 1) G.phase = 'sit';
-      }
-      if (G.phase === 'sit') G.sit = parked ? 1 : damp(G.sit, 1, 4, dt);
-      // trot: diagonal leg pairs share a phase
-      for (const leg of dog.legs) {
-        const ph = G.walk + (leg.front ? 0 : Math.PI) + (leg.side > 0 ? 0 : Math.PI);
-        const swing = walking ? Math.sin(ph) * 0.45 : 0;
-        const lift = walking ? Math.max(0, -Math.sin(ph)) * 0.75 : 0;
-        leg.hip.rotation.z = swing + (leg.front ? -G.sit * 0.38 : G.sit * 1.15);
-        leg.knee.rotation.z = (leg.front ? lift : -lift) + (leg.front ? 0 : -G.sit * 2.2);
-      }
-      const breathe = parked ? 0 : Math.sin(now * 0.0025) * 0.008;
-      dog.torso.position.y = 0.07 + (walking ? Math.abs(Math.sin(G.walk)) * 0.035 : breathe);
-      dog.torso.rotation.x = walking ? Math.sin(G.walk) * 0.03 : 0;
-      dog.body.rotation.z = G.sit * 0.38;
-      dog.body.position.y = 0.55 - G.sit * 0.2;
-      dog.head.position.y = 0.44 + (walking ? Math.sin(G.walk * 2) * 0.02 : 0);
-      const blink = !parked && now % 3700 < 110;
-      dog.eyes.forEach((e) => (e.scale.y = blink ? 0.15 : 1));
-      const x = r.left + r.width / 2 + offset;
+      const baseX = r.left + r.width / 2;
       const y = r.bottom - 4;
-      dog.root.position.set(x, -y, 100);
-      dogShadow.position.set(x - 6, -(y + 2), 5);
-      dogShadow.scale.set(150, 22, 1);
-      // head follows the cursor once seated
-      const hx = x - 40;
+      const range = Math.max(60, W - baseX - 140); // walkable distance to the right of the bay
+      const dogX = baseX + G.x;
+
+      // reacts to the visitor: a click on it → play bow; the cursor close by → it stands and watches
+      const near = pointer.has && !parked && Math.hypot(pointer.x - dogX, pointer.y - (y - 50)) < 190;
+      if (dogClick && now - dogClick.t < 100 && Math.abs(dogClick.x - dogX) < 80 && dogClick.y > y - 120 && dogClick.y < y + 10 && G.mode !== 'walk') {
+        dogClick = null;
+        Object.assign(G, { mode: 'bow', modeT: 0, modeDur: 1.4 });
+      }
+
+      if (parked) G.mode = 'sit';
+      else {
+        G.modeT += dt;
+        if (G.mode === 'walk' && Math.abs(G.tx - G.x) < 2 && Math.abs(G.v) < 8) {
+          G.mode = 'sit';
+          G.modeT = 0;
+          G.modeDur = 3 + Math.random() * 4;
+        } else if (G.mode !== 'walk' && G.modeT > G.modeDur) {
+          const m = pickMode(range);
+          Object.assign(G, { mode: m.mode, modeDur: m.dur, modeT: 0 });
+        }
+        if (near && (G.mode === 'sit' || G.mode === 'scan')) Object.assign(G, { mode: 'stand', modeT: 0, modeDur: 2.5 });
+      }
+
+      // locomotion: accelerate toward the goal; gait phase advances with distance so feet don't slide
+      const walking = G.mode === 'walk';
+      const want = walking ? clamp((G.tx - G.x) * 2.2, -130, 130) : 0;
+      G.v = damp(G.v, want, 3, dt);
+      if (walking && Math.abs(G.tx - G.x) > 4) G.face = G.tx > G.x ? 1 : 0;
+      else if (near && G.mode !== 'bow') G.face = pointer.x < dogX - 30 ? 0 : pointer.x > dogX + 30 ? 1 : G.face; // turn toward the visitor
+      const turnBefore = G.turn;
+      G.turn = damp(G.turn, G.face, 5, dt);
+      const turning = Math.abs(G.turn - turnBefore) / dt > 0.15;
+      const canMove = Math.abs(G.turn - G.face) < 0.15; // finish turning before walking off
+      if (canMove) G.x += G.v * dt;
+      const speed = Math.abs(G.v);
+      G.walk += speed * dt * 0.075 + (turning ? dt * 7 : 0);
+      const gait = clamp(speed / 90, 0, 1) || (turning ? 0.5 : 0);
+
+      G.sit = parked ? 1 : damp(G.sit, G.mode === 'sit' ? 1 : 0, 4, dt);
+      G.bow = damp(G.bow, G.mode === 'bow' && G.modeT < 1.0 ? 1 : 0, 7, dt);
+
+      // occasional paw shuffle while standing still
+      if (!parked && gait < 0.05 && G.sit < 0.2 && G.bow < 0.1) {
+        G.nextShuffle -= dt;
+        if (G.nextShuffle <= 0 && G.shuffle.leg < 0) {
+          G.shuffle = { leg: Math.floor(Math.random() * 4), t: 0 };
+          G.nextShuffle = 1.5 + Math.random() * 4;
+        }
+      }
+      if (G.shuffle.leg >= 0) {
+        G.shuffle.t += dt;
+        if (G.shuffle.t > 0.45) G.shuffle.leg = -1;
+      }
+
+      dog.legs.forEach((leg, i) => {
+        const ph = G.walk + (leg.front ? 0 : Math.PI) + (leg.side > 0 ? 0 : Math.PI); // trot: diagonal pairs together
+        let swing = Math.sin(ph) * 0.45 * gait;
+        let lift = Math.max(0, -Math.sin(ph)) * 0.75 * gait;
+        if (G.shuffle.leg === i) {
+          const k = Math.sin((G.shuffle.t / 0.45) * Math.PI);
+          swing += k * 0.18;
+          lift += k * 0.5;
+        }
+        const bowHip = leg.front ? G.bow * 0.75 : -G.bow * 0.15;
+        const bowKnee = leg.front ? G.bow * 1.1 : 0;
+        leg.hip.rotation.z = swing + (leg.front ? -G.sit * 0.38 : G.sit * 1.15) + bowHip;
+        leg.knee.rotation.z = (leg.front ? lift : -lift) + (leg.front ? 0 : -G.sit * 2.2) + bowKnee;
+      });
+      const breathe = parked ? 0 : snoise(now * 0.0006, G.seed) * 0.006 + Math.sin(now * 0.0025) * 0.006;
+      dog.torso.position.y = 0.07 + Math.abs(Math.sin(G.walk)) * 0.035 * gait + breathe;
+      dog.torso.rotation.x = Math.sin(G.walk) * 0.03 * gait;
+      dog.body.rotation.z = G.sit * 0.38 - G.bow * 0.28;
+      dog.body.position.y = 0.55 - G.sit * 0.2 - G.bow * 0.06;
+      dog.head.position.y = 0.44 + Math.sin(G.walk * 2) * 0.02 * gait;
+
+      // blinks at random intervals, sometimes twice
+      if (now > G.blinkAt + 160) G.blinkAt = now + 1800 + Math.random() * 4200 * (Math.random() < 0.15 ? 0.05 : 1);
+      const blink = !parked && Math.abs(now - G.blinkAt) < 75;
+      dog.eyes.forEach((e) => (e.scale.y = blink ? 0.15 : 1));
+      dog.eyeMat.color.setHex(G.mode === 'scan' ? 0xffd2ad : 0xffb27a);
+
+      dog.root.rotation.y = G.turn * DOG_TURN;
+      dog.root.position.set(dogX, -y, 100);
+      dogShadow.position.set(dogX - 6, -(y + 2), 5);
+      dogShadow.scale.set(150 - Math.abs(Math.sin(G.turn * Math.PI)) * 40, 22, 1);
+
+      // head: watches the cursor when facing it, sweeps like a sensor while scanning, glances around otherwise
+      const dir = G.turn > 0.5 ? -1 : 1; // the right-facing pose is (nearly) a mirror of the left-facing one
+      const hx = dogX - 40 * dir;
       const hy = y - 60;
-      const look = pointer.has && !parked && G.phase === 'sit';
-      G.yaw = damp(G.yaw, look ? clamp((pointer.x - hx) / 220 + 0.4, -0.5, 1.5) : 0.9, 6, dt);
-      G.pitch = damp(G.pitch, look ? clamp(-(pointer.y - hy) / 400, -0.4, 0.45) : 0, 6, dt);
+      const look = pointer.has && !parked && (G.turn < 0.2 || G.turn > 0.8) && G.mode !== 'walk' && (near || G.mode === 'sit' || G.mode === 'stand');
+      let yaw = 0.9 + snoise(now * 0.0004, G.seed + 3) * 0.35;
+      let pitch = snoise(now * 0.0005, G.seed + 4) * 0.12;
+      if (G.mode === 'scan') {
+        yaw = 0.9 + Math.sin(G.modeT * 2.4) * 0.65;
+        pitch = 0.1;
+      } else if (look) {
+        yaw = clamp((dir * (pointer.x - hx)) / 220 + 0.4, -0.5, 1.5);
+        pitch = clamp(-(pointer.y - hy) / 400, -0.4, 0.45);
+      } else if (G.mode === 'bow') {
+        yaw = 0.7;
+        pitch = 0.3;
+      } else if (walking) yaw = 0.9;
+      if (parked) {
+        yaw = 0.9;
+        pitch = 0;
+      }
+      G.yaw = damp(G.yaw, yaw, G.mode === 'scan' ? 4 : 6, dt);
+      G.pitch = damp(G.pitch, pitch, 6, dt);
       dog.head.rotation.y = G.yaw;
       dog.head.rotation.z = G.pitch;
       return !parked;
@@ -911,6 +1066,7 @@ export default function RobotLayer() {
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerdown', onMouseDown, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('focusin', onFocus);
     window.addEventListener('skill-pick', onPick);
@@ -926,6 +1082,7 @@ export default function RobotLayer() {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onMouseDown);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('focusin', onFocus);
       window.removeEventListener('skill-pick', onPick);
@@ -954,8 +1111,10 @@ export default function RobotLayer() {
         <line ref={tetherRef} stroke="#FF6A13" strokeWidth="1" strokeDasharray="3 5" style={{ opacity: 0 }} />
       </svg>
       <div ref={lockRef} aria-hidden className="target-lock pointer-events-none fixed left-0 top-0 z-[41]" style={{ opacity: 0 }}>
-        <i /><i /><i /><i />
+        <div className="absolute inset-0"><i /><i /><i /><i /><b /></div>
+        <span />
       </div>
+      <div ref={markRef} aria-hidden className="wp-mark pointer-events-none fixed left-0 top-0 z-[41]" />
       <div ref={cornerRef} aria-hidden className="pointer-events-none fixed bottom-3 right-3 z-[39]">
         <Pad size={64} />
       </div>

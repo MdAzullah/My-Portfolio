@@ -2,6 +2,7 @@
 // Illustrations only: no numbers, nothing presented as real data.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { modestDevice, robotStore } from '../robots/store';
+import { fbm, hash, snoise } from '../lib/noise';
 
 const GRID = '#2E363B';
 const MUTE = '#8E989C';
@@ -13,8 +14,10 @@ const FRAME_MS = 1000 / (modestDevice() ? 15 : 24);
 
 /** Seconds of animation time. Runs only while visible; eases up on hover/focus; frozen when parked or reduced motion. */
 function useTicker(ref: React.RefObject<SVGSVGElement>) {
-  const [t, setT] = useState(4);
-  const time = useRef(4);
+  // random start: each visit shows a different moment of each scene
+  const [start] = useState(() => 4 + Math.random() * 300);
+  const [t, setT] = useState(start);
+  const time = useRef(start);
   const parked = useSyncExternalStore(robotStore.subscribe, () => robotStore.get().parked);
   useEffect(() => {
     const el = ref.current;
@@ -90,17 +93,29 @@ const Grid = ({ step = 40 }: { step?: number }) => (
   </g>
 );
 
-// ---------- AeroVane: scrolling telemetry with a drone at the playhead and a passing fault marker ----------
+// ---------- AeroVane: flight log scrolls past a drone at the playhead; faults appear at random moments ----------
+const SCROLL = 34; // px of log per second
+const FAULTS = ['EKF', 'VIBE', 'GPS', 'BATT'];
+const FAULT_GAP = 6.5; // mean seconds between faults; each one lands at a random time inside its slot
+const faultAt = (k: number) => k * FAULT_GAP + 1.5 + hash(k, 21) * (FAULT_GAP - 2);
 function Telemetry() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
-  const alt = (x: number) => 72 - Math.sin(x * 0.028 + t * 0.9) * 16 - Math.sin(x * 0.071 + t * 1.6) * 6;
-  const bat = (x: number) => 112 + x * 0.04 + Math.sin(x * 0.05 + t * 0.6) * 2.5;
-  const pts = (f: (x: number) => number) => Array.from({ length: 46 }, (_, i) => `${i * 8},${f(i * 8).toFixed(1)}`).join(' ');
   const hx = 330;
+  const u = (x: number) => (t * SCROLL + x - hx) / 100; // log time under screen x
+  const alt = (x: number) => 76 - snoise(u(x) * 0.8, 3) * 62 - snoise(u(x) * 3.4, 4) * 9; // noise clusters near the middle, so scale it up
+  const bat = (x: number) => 112 + x * 0.04 + snoise(u(x) * 2, 5) * 3;
+  const pts = (f: (x: number) => number) => Array.from({ length: 46 }, (_, i) => `${i * 8},${f(i * 8).toFixed(1)}`).join(' ');
   const hy = alt(hx);
   const slope = (alt(hx + 4) - alt(hx - 4)) / 8;
-  const fx = 420 - ((t * 38) % 560);
+  const wobble = snoise(t * 1.7, 6) * 6;
+  const first = Math.max(0, Math.floor((t - 12) / FAULT_GAP));
+  const faults: { k: number; x: number; label: string; age: number }[] = [];
+  for (let k = first; k <= Math.floor(t / FAULT_GAP) + 1; k++) {
+    const age = t - faultAt(k);
+    const x = hx - age * SCROLL;
+    if (age >= 0 && x > -40) faults.push({ k, x, label: FAULTS[Math.floor(hash(k, 22) * FAULTS.length)], age });
+  }
   return (
     <Frame
       svgRef={ref}
@@ -115,15 +130,16 @@ function Telemetry() {
     >
       <polyline points={pts(bat)} fill="none" stroke={MUTE} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.8" />
       <polyline points={pts(alt)} fill="none" stroke={OR} strokeWidth="2" strokeLinejoin="round" />
-      {fx > -20 && fx < 420 && (
-        <g transform={`translate(${fx} 0)`}>
+      {faults.map((f) => (
+        <g key={f.k} transform={`translate(${f.x} 0)`}>
           <line x1="0" y1="20" x2="0" y2="150" stroke={OR} strokeWidth="1" strokeDasharray="2 3" opacity="0.7" />
           <path d="M0 14 l6 10 h-12z" fill={OR} />
-          <Label x={8} y={24} color={OR}>EKF</Label>
+          <Label x={8} y={24} color={OR}>{f.label}</Label>
+          {f.age < 0.8 && <circle cx="0" cy={alt(f.x)} r={4 + f.age * 22} fill="none" stroke={OR} strokeWidth="1.5" opacity={1 - f.age / 0.8} />}
         </g>
-      )}
+      ))}
       <line x1={hx} y1="0" x2={hx} y2="160" stroke={MUTE} strokeWidth="1" opacity="0.5" />
-      <g transform={`translate(${hx} ${hy - 16}) rotate(${Math.atan(slope) * 40})`}>
+      <g transform={`translate(${hx} ${hy - 16 + wobble * 0.3}) rotate(${Math.atan(slope) * 40 + wobble})`}>
         <line x1="-11" y1="0" x2="11" y2="0" stroke={INK} strokeWidth="2" />
         {[-12, 12].map((x) => <ellipse key={x} cx={x} cy="-3" rx="7" ry="2" fill="none" stroke={INK} strokeWidth="1.2" opacity="0.8" />)}
         <rect x="-4" y="-3" width="8" height="6" fill={OR} />
@@ -133,7 +149,7 @@ function Telemetry() {
   );
 }
 
-// ---------- AMR: robot loops the room, LiDAR hits build the map ----------
+// ---------- AMR: robot explores the room on a slightly different loop every lap, at an uneven pace ----------
 const ROOM = { x0: 20, y0: 14, x1: 380, y1: 146 };
 const BOXES = [
   { x0: 150, y0: 52, x1: 202, y1: 92 },
@@ -141,7 +157,11 @@ const BOXES = [
 ];
 const RAYS = 10;
 const STEP = 0.09; // rad of path per LiDAR sample
-const robotAt = (a: number) => ({ x: 200 + Math.cos(a) * 150, y: 80 + Math.sin(a) * 52 });
+// each lap: its own loop size plus a wander; sized to stay clear of both obstacles
+const robotAt = (a: number, lap: number) => {
+  const w = snoise(a * 1.1, lap + 50) * 6;
+  return { x: 200 + Math.cos(a) * (136 + hash(lap, 51) * 14 + w), y: 80 + Math.sin(a) * (46 + hash(lap, 52) * 6 + w * 0.6) };
+};
 function castRay(ox: number, oy: number, dx: number, dy: number) {
   let best = 200;
   const slab = (b: { x0: number; y0: number; x1: number; y1: number }, inside: boolean) => {
@@ -162,7 +182,7 @@ function LidarMap() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
   const cache = useRef(new Map<number, string>());
-  const a = t * 0.32;
+  const a = t * 0.32 + snoise(t * 0.18, 53) * 0.3; // speeds up and slows down, never reverses
   const lap = Math.floor(a / (Math.PI * 2));
   const lapStart = lap * Math.PI * 2;
   const samples = Math.floor((a - lapStart) / STEP);
@@ -173,14 +193,14 @@ function LidarMap() {
     let s = cache.current.get(key);
     if (s === undefined) {
       const sa = lapStart + k * STEP;
-      const p = robotAt(sa);
+      const p = robotAt(sa, lap);
       s = '';
       for (let r = 0; r < RAYS; r++) {
-        const ang = sa * 1.7 + (r / RAYS) * Math.PI * 2;
+        const ang = sa * 1.7 + (r / RAYS) * Math.PI * 2 + hash(key, 54) * 0.6;
         const dx = Math.cos(ang) || 1e-6;
         const dy = Math.sin(ang) || 1e-6;
         const d = castRay(p.x, p.y, dx, dy);
-        if (d < 200) s += `M${(p.x + dx * d - 1).toFixed(1)} ${(p.y + dy * d - 1).toFixed(1)}h2v2h-2z`;
+        if (d < 200 && hash(key * RAYS + r, 55) > 0.12) s += `M${(p.x + dx * d - 1).toFixed(1)} ${(p.y + dy * d - 1).toFixed(1)}h2v2h-2z`; // some returns drop out, as on a real scan
       }
       cache.current.set(key, s);
       if (cache.current.size > 400) cache.current.delete(cache.current.keys().next().value!);
@@ -191,8 +211,9 @@ function LidarMap() {
       hits = '';
     }
   }
-  const p = robotAt(a);
-  const heading = (Math.atan2(Math.cos(a) * 52, -Math.sin(a) * 150) * 180) / Math.PI;
+  const p = robotAt(a, lap);
+  const q = robotAt(a + 0.02, lap);
+  const heading = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
   const live = Array.from({ length: RAYS }, (_, r) => {
     const ang = a * 1.7 + (r / RAYS) * Math.PI * 2;
     const dx = Math.cos(ang) || 1e-6;
@@ -201,15 +222,7 @@ function LidarMap() {
     return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${(p.x + dx * d).toFixed(1)} ${(p.y + dy * d).toFixed(1)}`;
   }).join('');
   return (
-    <Frame
-      svgRef={ref}
-      bg={
-        <>
-          <ellipse cx="200" cy="80" rx="150" ry="52" fill="none" stroke={GRID} strokeWidth="1" strokeDasharray="3 5" />
-          <Label x={10} y={11}>SLAM · LIDAR</Label>
-        </>
-      }
-    >
+    <Frame svgRef={ref} bg={<Label x={10} y={11}>SLAM · LIDAR</Label>}>
       <path d={live} stroke={OR} strokeWidth="1" opacity="0.28" />
       {chunks.map((d, i) => <path key={`${lap}-${i}`} d={d} fill={INK} opacity="0.75" />)}
       <path d={hits} fill={INK} opacity="0.75" />
@@ -222,34 +235,46 @@ function LidarMap() {
   );
 }
 
-// ---------- Guardian Beacon: tracked device on a street map, SOS → SMS to the guardian's phone ----------
-const ROUTE: [number, number][] = [[40, 128], [40, 70], [150, 70], [150, 30], [270, 30], [270, 110], [200, 110]];
-const routeLen = ROUTE.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - ROUTE[i][0], p[1] - ROUTE[i][1]), 0);
-function pointOnRoute(f: number) {
-  let d = f * routeLen;
-  for (let i = 1; i < ROUTE.length; i++) {
-    const [x0, y0] = ROUTE[i - 1];
-    const [x1, y1] = ROUTE[i];
+// ---------- Guardian Beacon: a different walk through the streets each time; SOS at a random moment ----------
+const ROUTES: [number, number][][] = [
+  [[40, 128], [40, 70], [150, 70], [150, 30], [270, 30], [270, 110], [200, 110]],
+  [[90, 150], [90, 70], [270, 70], [270, 130]],
+  [[300, 30], [150, 30], [150, 70], [40, 70], [40, 140]],
+  [[330, 110], [270, 110], [270, 70], [90, 70], [90, 120]],
+  [[10, 110], [90, 110], [90, 70], [150, 70], [150, 30], [240, 30]],
+];
+const lengthOf = (r: [number, number][]) => r.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - r[i][0], p[1] - r[i][1]), 0);
+function pointOnRoute(route: [number, number][], f: number) {
+  let d = f * lengthOf(route);
+  for (let i = 1; i < route.length; i++) {
+    const [x0, y0] = route[i - 1];
+    const [x1, y1] = route[i];
     const l = Math.hypot(x1 - x0, y1 - y0);
     if (d <= l) return { x: x0 + ((x1 - x0) * d) / l, y: y0 + ((y1 - y0) * d) / l, seg: i };
     d -= l;
   }
-  const [x, y] = ROUTE[ROUTE.length - 1];
-  return { x, y, seg: ROUTE.length - 1 };
+  const [x, y] = route[route.length - 1];
+  return { x, y, seg: route.length - 1 };
 }
 function SosMap() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
   const CYCLE = 9;
+  const ep = Math.floor(t / CYCLE);
   const c = (t % CYCLE) / CYCLE;
-  const move = Math.min(c / 0.62, 1);
-  const f = move < 1 ? 0.5 - Math.cos(move * Math.PI) / 2 : 1; // eased walk
-  const p = pointOnRoute(f);
-  const trail = [...ROUTE.slice(0, p.seg), [p.x, p.y]].map((q) => q.join(',')).join(' ');
-  const sos = c > 0.64;
-  const k = sos ? (c - 0.64) / 0.36 : 0;
+  const base = ROUTES[Math.floor(hash(ep, 31) * ROUTES.length)];
+  const route = hash(ep, 32) > 0.5 ? [...base].reverse() : base;
+  const sosAt = 0.5 + hash(ep, 33) * 0.2; // SOS pressed part-way, wherever the walker is
+  const move = Math.min(c / sosAt, 1);
+  const n = 1 + Math.floor(hash(ep, 34) * 3);
+  const f = clamp01(move - (0.05 / n) * Math.sin(move * Math.PI * 2 * n)); // uneven walking pace
+  const end = Math.min(0.95, 0.75 + hash(ep, 35) * 0.25); // stops when the SOS is pressed, rarely at the end
+  const p = pointOnRoute(route, f * end);
+  const trail = [...route.slice(0, p.seg), [p.x, p.y]].map((q) => q.join(',')).join(' ');
+  const sos = c > sosAt;
+  const k = sos ? (c - sosAt) / (1 - sosAt) : 0;
   const phone = { x: 352, y: 34 };
-  const msg = clamp01((k - 0.25) / 0.45);
+  const msg = clamp01((k - 0.2) / 0.4);
   return (
     <Frame
       svgRef={ref}
@@ -287,7 +312,7 @@ function SosMap() {
 }
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-// ---------- Smart home: current flows along PCB traces to four relay channels ----------
+// ---------- Smart home: each relay channel switches on and off on its own schedule ----------
 const TRACES = [
   'M128 62H188L204 46H262',
   'M128 74H214L226 86H262',
@@ -297,7 +322,7 @@ const TRACES = [
 function Pcb() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
-  const on = (i: number) => clamp01(Math.sin(t * 0.9 - i * 1.1) * 3);
+  const on = (i: number) => clamp01((fbm(t * 0.2 + i * 7.3, 60 + i) - 0.5) * 10 + 0.5);
   return (
     <Frame
       svgRef={ref}
@@ -315,9 +340,9 @@ function Pcb() {
       {TRACES.map((d, i) => (
         <g key={d}>
           <path d={d} fill="none" stroke="#5a5040" strokeWidth="2.5" />
-          <path d={d} fill="none" stroke={OR} strokeWidth="2.5" strokeDasharray="5 15" strokeDashoffset={-t * 36} opacity={0.25 + on(i) * 0.75} />
+          <path d={d} fill="none" stroke={OR} strokeWidth="2.5" strokeDasharray="5 15" strokeDashoffset={-t * (30 + i * 5)} opacity={0.12 + on(i) * 0.88} />
           <rect x="230" y={[40, 80, 98, 118][i]} width="12" height="12" fill={PANEL} stroke={MUTE} strokeWidth="1" />
-          <rect x="262" y={[34, 74, 92, 112][i] + 0} width="54" height="24" rx="2" fill={PANEL} stroke={on(i) > 0.5 ? OR : MUTE} strokeWidth="1.2" />
+          <rect x="262" y={[34, 74, 92, 112][i]} width="54" height="24" rx="2" fill={PANEL} stroke={on(i) > 0.5 ? OR : MUTE} strokeWidth="1.2" />
           <circle cx="330" cy={[46, 86, 104, 124][i]} r="4" fill={OR} opacity={0.15 + on(i) * 0.85} />
           <Label x={289} y={[50, 90, 108, 128][i]} anchor="middle">{`K${i + 1}`}</Label>
         </g>
@@ -326,8 +351,7 @@ function Pcb() {
   );
 }
 
-// ---------- File search: four threads scan file rows, matches light up ----------
-const MATCH = [[3, 7], [1], [5, 8], [2, 6]];
+// ---------- File search: each run, threads get a different share of work and finish at different times ----------
 function Threads() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
@@ -335,14 +359,20 @@ function Threads() {
     <Frame svgRef={ref}>
       {[0, 1, 2, 3].map((lane) => {
         const y = 22 + lane * 34;
-        const head = ((t * (0.22 + lane * 0.05) + lane * 0.17) % 1.15) * 330;
+        const P = 5.2 + lane * 0.45;
+        const tt = t + lane * 1.3;
+        const run = Math.floor(tt / P);
+        const k = (tt % P) / P;
+        const speed = 0.8 + hash(run, 70 + lane) * 0.9;
+        const stall = Math.max(0, snoise(tt * 0.9, 80 + lane)) * 0.08; // waits on disk now and then
+        const head = clamp01(k * speed * 1.1 - stall) * 330;
         return (
           <g key={lane}>
             <Label x={14} y={y + 13}>{`T${lane}`}</Label>
             {Array.from({ length: 10 }, (_, i) => {
               const x = 44 + i * 33;
               const scanned = x + 24 < 44 + head;
-              const hit = scanned && MATCH[lane].includes(i);
+              const hit = scanned && hash(run * 16 + i, 90 + lane) > 0.8;
               return <rect key={i} x={x} y={y} width="24" height="18" rx="1.5" fill={hit ? OR : scanned ? '#2a3237' : PANEL} stroke={hit ? OR : GRID} strokeWidth="1" />;
             })}
             {head < 330 && <line x1={44 + head} y1={y - 4} x2={44 + head} y2={y + 22} stroke={INK} strokeWidth="1.5" />}
@@ -353,32 +383,35 @@ function Threads() {
   );
 }
 
-// ---------- Bank: transactions slide into a ledger ----------
-const TX = [0.7, -0.4, 0.5, -0.25, 0.9, -0.6, 0.35, -0.3];
+// ---------- Bank: transactions of random size and direction arrive at irregular moments ----------
+const TX_GAP = 1.9;
+const txAt = (n: number) => n * TX_GAP + hash(n, 100) * 1.4;
+const txValue = (n: number) => (hash(n, 101) > 0.45 ? 1 : -1) * (0.15 + hash(n, 102) * 0.8);
 function Ledger() {
   const ref = useRef<SVGSVGElement>(null);
   const t = useTicker(ref);
-  const PERIOD = 1.8;
-  const n = Math.floor(t / PERIOD);
-  const k = (t % PERIOD) / PERIOD;
-  const slide = 1 - (1 - Math.min(k / 0.35, 1)) ** 3;
+  const n0 = Math.floor(t / TX_GAP);
+  const n = txAt(n0) <= t ? n0 : n0 - 1;
+  const age = t - txAt(n);
+  const slide = 1 - (1 - Math.min(age / 0.6, 1)) ** 3;
+  const flash = Math.max(0, 1 - age / 0.5);
   return (
     <Frame svgRef={ref}>
       <g transform="translate(330 22)">
-        <rect x="0" y="12" width="40" height="30" rx="3" fill={PANEL} stroke={MUTE} strokeWidth="1.2" />
+        <rect x="0" y="12" width="40" height="30" rx="3" fill={PANEL} stroke={flash > 0 ? OR : MUTE} strokeWidth="1.2" />
         <path d="M8 12V6a12 12 0 0 1 24 0v6" fill="none" stroke={MUTE} strokeWidth="2" />
-        <circle cx="20" cy="27" r="3.5" fill={OR} />
+        <circle cx="20" cy="27" r={3.5 + flash * 2} fill={OR} />
       </g>
       <clipPath id="ledger-clip"><rect x="30" y="14" width="270" height="132" /></clipPath>
       <g clipPath="url(#ledger-clip)">
         {Array.from({ length: 6 }, (_, row) => {
-          const v = TX[(n - row + TX.length * 100) % TX.length];
+          const v = txValue(n - row);
           const y = 14 + (row - 1 + slide) * 26;
           return (
             <g key={n - row} transform={`translate(0 ${y})`} opacity={row === 0 ? slide : 1}>
               <rect x="30" y="0" width="270" height="20" fill={PANEL} />
               <path d={v > 0 ? 'M42 14l5-6 5 6' : 'M42 6l5 6 5-6'} fill="none" stroke={v > 0 ? OR : MUTE} strokeWidth="1.8" />
-              <rect x="62" y="7" width="70" height="6" fill={GRID} />
+              <rect x="62" y="7" width={40 + hash(n - row, 103) * 50} height="6" fill={GRID} />
               <rect x={290 - Math.abs(v) * 120} y="6" width={Math.abs(v) * 120} height="8" fill={v > 0 ? OR : MUTE} opacity={v > 0 ? 0.85 : 0.6} />
             </g>
           );
