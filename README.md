@@ -73,6 +73,10 @@ npm run build
 
 The built files will be in the `dist` folder.
 
+### Deployment
+
+Live at **https://mdazullah.github.io/My-Portfolio/**. Every push to `main` builds and deploys via GitHub Actions (`.github/workflows/deploy.yml`). One-time setup: repo **Settings → Pages → Source: GitHub Actions**.
+
 ### Type Checking
 
 ```bash
