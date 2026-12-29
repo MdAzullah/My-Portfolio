@@ -31,7 +31,7 @@ const Skills = ({ active }: { active: boolean }) => {
           ))}
         </ul>
         <div data-bay="arm" aria-hidden className="hidden lg:block" />
-        <div id="work-plate" aria-live="polite" className="border border-line bg-panel p-6 md:p-8">
+        <div id="work-plate" aria-live="polite" className="hud border border-line bg-panel p-6 md:p-8">
           <h3 className="font-display text-3xl font-semibold uppercase">{s.name}</h3>
           <h4 className="mt-6 text-sm font-semibold uppercase tracking-wider text-mute">Tools</h4>
           {s.tools.length ? (

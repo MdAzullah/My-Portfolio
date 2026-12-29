@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { buildAntenna, buildArm, buildBlock, buildDog, buildDrone, buildPackage, buildPlane, buildRover, makeBeam, makeRing, makeShadow } from './models';
 import { modestDevice, robotStore } from './store';
+import { PFD } from '../components/Pfd';
 
 // ---------- Drone tuning (PD controller, screen pixels) ----------
 const KP = 9; // spring gain (1/s²): higher = snappier
@@ -51,11 +52,15 @@ export default function RobotLayer() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const spotRef = useRef<HTMLDivElement>(null);
   const cornerRef = useRef<HTMLDivElement>(null);
+  const lockRef = useRef<HTMLDivElement>(null);
+  const tetherRef = useRef<SVGLineElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
     const spot = spotRef.current!;
     const cornerPad = cornerRef.current!;
+    const lock = lockRef.current!;
+    const tether = tetherRef.current!;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: !modestDevice(), alpha: true, powerPreference: 'low-power' });
@@ -221,6 +226,19 @@ export default function RobotLayer() {
     const tel = { alt: document.getElementById('tel-alt'), spd: document.getElementById('tel-spd'), hdg: document.getElementById('tel-hdg') };
     let telT = 0;
     const gw = new THREE.Vector3();
+    // hero flight display (src/components/Pfd.tsx)
+    const pfd = {
+      hz: document.getElementById('pfd-horizon'),
+      roll: document.getElementById('pfd-roll'),
+      tape: document.getElementById('pfd-tape'),
+      spd: document.getElementById('pfd-spd'),
+      alt: document.getElementById('pfd-alt'),
+      mode: document.getElementById('pfd-mode'),
+    };
+    let pfdMode = '';
+    let pfdAtt = '';
+    // target lock: brackets on what the drone is following, dashed line from its camera
+    const L = { x: 0, y: 0, w: 36, h: 36, k: 0, o: 0, placed: false };
 
     const updateDrone = (dt: number, now: number) => {
       const parked = robotStore.get().parked;
@@ -344,6 +362,54 @@ export default function RobotLayer() {
       droneShadow.scale.set(64 + D.sh * 14, 14 + D.sh * 6, 1);
       opacityOf(droneShadow).opacity = 0.55 - D.sh * 0.3;
 
+      drone.root.updateMatrixWorld(true);
+      drone.gimbal.getWorldPosition(gw);
+
+      // target lock (desktop): snaps around small controls, a reticle at the cursor otherwise
+      const smallEl = scanEl && rectOf(scanEl).width <= BIG_TARGET.w && rectOf(scanEl).height <= BIG_TARGET.h;
+      const showLock = flying && !coarse && !parked && !mission && pointer.has && !!target;
+      if (showLock) {
+        const r = smallEl ? rectOf(scanEl!) : null;
+        const box = r ? { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 } : { x: pointer.x - 18, y: pointer.y - 18, w: 36, h: 36 };
+        if (!L.placed) Object.assign(L, box, { placed: true });
+        L.x = damp(L.x, box.x, 22, dt);
+        L.y = damp(L.y, box.y, 22, dt);
+        L.w = damp(L.w, box.w, 22, dt);
+        L.h = damp(L.h, box.h, 22, dt);
+        L.k = damp(L.k, Math.hypot(target!.x - D.x, target!.y - D.y) < 30 ? 1 : 0, 7, dt);
+      } else L.k = damp(L.k, 0, 7, dt);
+      L.o = damp(L.o, showLock ? 1 : 0, showLock ? 8 : 12, dt);
+      if (L.o < 0.01) L.placed = false;
+      const pad = (1 - L.k) * 10; // brackets close in as the drone settles on station
+      lock.style.transform = `translate3d(${L.x - pad}px, ${L.y - pad}px, 0)`;
+      lock.style.width = `${L.w + pad * 2}px`;
+      lock.style.height = `${L.h + pad * 2}px`;
+      lock.style.opacity = `${L.o * (0.55 + L.k * 0.45)}`;
+      const tOp = L.o * (scanEl ? 0 : 0.55);
+      tether.style.opacity = `${tOp}`;
+      if (tOp > 0.01) {
+        tether.setAttribute('x1', `${gw.x}`);
+        tether.setAttribute('y1', `${-gw.y}`);
+        tether.setAttribute('x2', `${L.x + L.w / 2}`);
+        tether.setAttribute('y2', `${L.y + L.h / 2}`);
+      }
+
+      // hero flight display: driven by the real attitude, only while it is on screen
+      if (heroVisible && pfd.hz) {
+        const rollDeg = (D.roll * 180) / Math.PI;
+        const pitchDeg = (D.pitch * 180) / Math.PI;
+        const att = `${rollDeg.toFixed(1)} ${pitchDeg.toFixed(1)} ${Math.round(D.hdg * 4)}`;
+        if (att !== pfdAtt) {
+          pfdAtt = att;
+          const rot = `rotate(${-rollDeg} ${PFD.CX} ${PFD.CY})`;
+          pfd.hz.setAttribute('transform', `${rot} translate(0 ${-pitchDeg * PFD.PX_PER_DEG})`);
+          pfd.roll?.setAttribute('transform', rot);
+          pfd.tape?.setAttribute('transform', `translate(${-D.hdg * PFD.TAPE_PX_PER_DEG} 0)`);
+        }
+        const mode = mission ? 'DELIVERY' : D.landed ? (parked ? 'PARKED' : 'LANDED') : D.spool > 0 ? 'TAKEOFF' : landOn ? 'LAND' : 'FOLLOW';
+        if (mode !== pfdMode && pfd.mode) pfd.mode.textContent = pfdMode = mode;
+      }
+
       // camera scan light on the hovered item
       const beamMat = opacityOf(scanBeam);
       if (scanEl && flying) {
@@ -355,8 +421,6 @@ export default function RobotLayer() {
           const top = clamp(pointer.y - h / 2, r.top, r.bottom - h);
           r = { left, top, right: left + w, bottom: top + h, width: w, height: h };
         }
-        drone.root.updateMatrixWorld(true);
-        drone.gimbal.getWorldPosition(gw);
         const tx = r.left + r.width / 2 - gw.x;
         const ty = -(r.top + r.height / 2) - gw.y;
         const rad = Math.min(r.width, 260) * 0.42;
@@ -378,6 +442,10 @@ export default function RobotLayer() {
         if (tel.alt) tel.alt.textContent = `${Math.round(Math.max(0, H - D.y))}`.padStart(4, ' ');
         if (tel.spd) tel.spd.textContent = `${Math.round(speed)}`.padStart(4, ' ');
         if (tel.hdg) tel.hdg.textContent = `${Math.round(D.hdg)}`.padStart(3, '0');
+        if (heroVisible) {
+          if (pfd.spd) pfd.spd.textContent = `${Math.round(speed)}`;
+          if (pfd.alt) pfd.alt.textContent = `${Math.round(Math.max(0, H - D.y))}`;
+        }
       }
       return !D.landed || D.rpm > 0.5 || beamMat.opacity > 0.005 || !!mission;
     };
@@ -882,6 +950,12 @@ export default function RobotLayer() {
         className="pointer-events-none fixed z-[41] opacity-0 transition-opacity duration-200"
         style={{ background: 'radial-gradient(ellipse at 50% 35%, rgba(255,241,226,0.16), rgba(255,241,226,0.05) 45%, transparent 72%)', mixBlendMode: 'screen' }}
       />
+      <svg aria-hidden className="pointer-events-none fixed inset-0 z-[41] h-full w-full overflow-visible">
+        <line ref={tetherRef} stroke="#FF6A13" strokeWidth="1" strokeDasharray="3 5" style={{ opacity: 0 }} />
+      </svg>
+      <div ref={lockRef} aria-hidden className="target-lock pointer-events-none fixed left-0 top-0 z-[41]" style={{ opacity: 0 }}>
+        <i /><i /><i /><i />
+      </div>
       <div ref={cornerRef} aria-hidden className="pointer-events-none fixed bottom-3 right-3 z-[39]">
         <Pad size={64} />
       </div>

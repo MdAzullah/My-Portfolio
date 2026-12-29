@@ -7,6 +7,7 @@ export default {
         ground: '#14171A',
         panel: '#1D2226',
         line: '#2E363B',
+        edge: '#3A444A', // stronger hairline for instruments and panel frames
         ink: '#E9ECEA',
         mute: '#8E989C',
         signal: '#FF6A13',

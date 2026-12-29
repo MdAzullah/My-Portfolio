@@ -9,7 +9,7 @@ const Card = ({ p, compact }: { p: Project; compact?: boolean }) => {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   return (
-    <article id={`project-${p.id}`} data-scan className="group flex flex-col border border-line bg-panel hover:border-signal/70 focus-within:border-signal/70">
+    <article id={`project-${p.id}`} data-scan className="hud group flex flex-col border border-line bg-panel hover:border-signal/40 focus-within:border-signal/40">
       <div className={`relative overflow-hidden border-b border-line bg-ground aspect-[5/2]`}>
         {p.media ? <img src={p.media} alt={p.title} loading="lazy" className="size-full object-cover" /> : <ProjectArt kind={p.art} />}
       </div>

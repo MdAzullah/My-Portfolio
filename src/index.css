@@ -1,3 +1,10 @@
+/* animatable colour for the HUD corner brackets */
+@property --hud {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3A444A;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -40,7 +47,15 @@
   .btn {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide transition-colors;
   }
-  .btn-primary { @apply btn bg-signal text-ground hover:bg-[#ff8442]; }
+  /* cut corner like aircraft placards; removed on keyboard focus so the focus ring is never clipped */
+  .btn-primary {
+    @apply btn bg-signal text-ground hover:bg-[#ff8442];
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  }
+  .btn-primary:focus-visible { clip-path: none; }
+  .btn > svg { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+  .btn:hover > svg:last-child { transform: translateX(3px); }
+  .btn:hover > svg.lucide-arrow-down:last-child { transform: translateY(3px); }
   .btn-secondary { @apply btn border border-line text-ink hover:border-signal hover:text-signal; }
   .h2 { @apply font-display text-5xl md:text-6xl font-semibold uppercase leading-none tracking-tight text-balance; }
   .lit { background: linear-gradient(90deg, rgba(255, 226, 196, 0.10), transparent 75%); }
@@ -48,5 +63,52 @@
   #work-plate > * { transition: opacity 0.25s; }
   #work-plate[data-receiving] > * { opacity: 0.15; }
   #projects article { transition: border-color 0.3s; }
+  /* HUD frame: four corner brackets over a panel border; they turn orange when the panel is in use */
+  .hud { position: relative; transition: --hud 0.3s; }
+  .hud::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    --b: 14px;
+    background:
+      linear-gradient(var(--hud), var(--hud)) top left / var(--b) 2px,
+      linear-gradient(var(--hud), var(--hud)) top left / 2px var(--b),
+      linear-gradient(var(--hud), var(--hud)) top right / var(--b) 2px,
+      linear-gradient(var(--hud), var(--hud)) top right / 2px var(--b),
+      linear-gradient(var(--hud), var(--hud)) bottom left / var(--b) 2px,
+      linear-gradient(var(--hud), var(--hud)) bottom left / 2px var(--b),
+      linear-gradient(var(--hud), var(--hud)) bottom right / var(--b) 2px,
+      linear-gradient(var(--hud), var(--hud)) bottom right / 2px var(--b);
+    background-repeat: no-repeat;
+  }
+  .hud:hover, .hud:focus-within, .hud[data-on] { --hud: #FF6A13; }
+
+  /* target lock drawn by the robot layer around what the drone follows */
+  .target-lock { will-change: transform; }
+  .target-lock > i { position: absolute; width: 10px; height: 10px; border: 0 solid #FF6A13; }
+  .target-lock > i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+  .target-lock > i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+  .target-lock > i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+  .target-lock > i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+
   .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
+}
+
+/* First load only (html.boot, set in main.tsx): the hero powers up in sequence. Already-visible on slow loads. */
+@media (prefers-reduced-motion: no-preference) {
+  .boot [data-boot] {
+    animation: boot-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; /* no fill afterwards: clip-path would cut focus rings */
+    animation-delay: calc(var(--d, 0) * 90ms + 80ms);
+  }
+  @keyframes boot-in {
+    from { opacity: 0; transform: translateY(14px); clip-path: inset(0 0 100% 0); }
+    to { opacity: 1; transform: none; clip-path: inset(0 0 -20% 0); }
+  }
+  /* waypoint reached: one ping on the rail marker */
+  .wp-ping { animation: wp-ping 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes wp-ping {
+    from { opacity: 0.9; transform: rotate(45deg) scale(1); }
+    to { opacity: 0; transform: rotate(45deg) scale(3.2); }
+  }
 }
