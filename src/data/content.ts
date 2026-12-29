@@ -1,6 +1,7 @@
 // All site copy lives here. `null` renders as a visible [placeholder] on the page.
 // Source of truth: the CV. Address, phone and date of birth stay off the public site on purpose.
 import projectsData from './projects.json';
+import type { ArtKind } from '../components/ProjectArt';
 
 export const BASE = import.meta.env.BASE_URL;
 
@@ -27,6 +28,8 @@ export const about = [
 export type Project = {
   id: number;
   title: string;
+  summary: string;
+  art: ArtKind;
   context: string | null;
   problem: string;
   built: string;

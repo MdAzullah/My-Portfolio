@@ -321,48 +321,6 @@ export function buildRover() {
   return { root, chassis, head, wheels, lampMat };
 }
 
-export function buildPlane() {
-  const root = new THREE.Group();
-  const view = new THREE.Group();
-  view.rotation.x = 1.15; // survey aircraft seen from above
-  root.add(view);
-  const body = new THREE.Group(); // banks about the x axis
-  view.add(body);
-  const fus = rod(1.55, 0.1, 0.07, MAT.alu, 8);
-  fus.position.x = -0.75;
-  body.add(fus);
-  const nose = mesh(new THREE.ConeGeometry(0.1, 0.24, 8), MAT.orange, 0.92, 0, 0);
-  nose.rotation.z = -Math.PI / 2;
-  body.add(nose);
-  // tapered wing (trapezoid extruded)
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.22, 0);
-  shape.lineTo(0.24, 0);
-  shape.lineTo(0.12, 1.2);
-  shape.lineTo(-0.06, 1.2);
-  shape.closePath();
-  for (const s of [-1, 1]) {
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: false });
-    g.rotateX(Math.PI / 2);
-    const w = mesh(g, MAT.carbon2, 0.12, 0.07, 0);
-    w.scale.z = -s;
-    body.add(w);
-    const tip = box(0.18, 0.16, 0.02, MAT.orange, 0.15, 0.13, s * 1.2);
-    body.add(tip);
-  }
-  for (const s of [-1, 1]) {
-    const v = box(0.22, 0.02, 0.42, MAT.orange, -0.7, 0.1, s * 0.16);
-    v.rotation.x = s * 0.6; // V-tail
-    body.add(v);
-  }
-  body.add(sphere(0.07, MAT.dark, 0.3, -0.1, 0)); // camera pod
-  const prop = new THREE.Group();
-  prop.position.x = -0.84; // pusher
-  prop.add(box(0.02, 0.5, 0.05, MAT.dark));
-  body.add(prop);
-  return { root, body, prop };
-}
-
 /** Ground-station tracking antenna (Contact). Pan = rotation.y of head, tilt = dish group rotation.z. */
 export function buildAntenna() {
   const root = new THREE.Group();

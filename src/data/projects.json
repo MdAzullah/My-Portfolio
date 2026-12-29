@@ -6,11 +6,18 @@
     "problem": "Drone logs usually go to third-party clouds, browser tabs freeze on large logs, and ground-control software is a heavy install.",
     "built": "An offline-first flight operations suite that runs in the browser: a live MAVLink viewer with 60 FPS charts and parameter editing, a post-flight analyzer for DataFlash logs above 500 MB, and battery, compass, EKF and motor fault reports, including machine-learning anomaly detection.",
     "result": "Plots graphs and the GPS path within seconds; verified with more than 600 automated tests.",
-    "tech": ["MAVLink", "ArduPilot / PX4", "TypeScript", "Web Workers"],
+    "tech": [
+      "MAVLink",
+      "ArduPilot / PX4",
+      "TypeScript",
+      "Web Workers"
+    ],
     "category": "Drones",
     "github": "https://github.com/MdAzullah/AeroVane",
     "media": null,
-    "featured": true
+    "featured": true,
+    "summary": "Offline-first drone telemetry and flight-log analysis suite that runs in the browser.",
+    "art": "telemetry"
   },
   {
     "id": 2,
@@ -19,11 +26,18 @@
     "problem": "Showing how a mobile robot explores and maps an unknown room on its own, with every part of the ROS 2 system visible and explainable.",
     "built": "A four-wheel skid-steer robot in Gazebo that explores an indoor room while SLAM Toolbox builds the map from LiDAR and odometry. I wrote the obstacle-avoidance node (LiDAR and odometry to velocity commands, with safety and recovery behaviour), modelled the robot in URDF/xacro and SDF, and split the system into four ROS 2 packages started by one launch command.",
     "result": null,
-    "tech": ["ROS 2 Humble", "Gazebo", "SLAM Toolbox", "Python"],
+    "tech": [
+      "ROS 2 Humble",
+      "Gazebo",
+      "SLAM Toolbox",
+      "Python"
+    ],
     "category": "Robotics",
     "github": "https://github.com/MdAzullah/Autonomous-Indoor-AMR",
     "media": null,
-    "featured": true
+    "featured": true,
+    "summary": "Simulated ROS 2 robot that explores an indoor room on its own while building a LiDAR map.",
+    "art": "lidar"
   },
   {
     "id": 3,
@@ -32,11 +46,19 @@
     "problem": "Guardians need to know where a child is and get an alert immediately in an emergency.",
     "built": "Firmware for an ESP32 + A9G (GPS/GSM) safety device with GPS tracking and SMS/call SOS alerts, plus a web dashboard for live location and history.",
     "result": "Sends live coordinates within about 3 seconds of an SOS, validated in over 50 field-test cycles.",
-    "tech": ["ESP32", "A9G", "ESP-IDF", "Firebase", "Leaflet"],
+    "tech": [
+      "ESP32",
+      "A9G",
+      "ESP-IDF",
+      "Firebase",
+      "Leaflet"
+    ],
     "category": "Embedded",
     "github": "https://github.com/MdAzullah/Safty-device",
     "media": null,
-    "featured": true
+    "featured": true,
+    "summary": "ESP32 + GPS/GSM safety device with SOS alerts and a live web dashboard.",
+    "art": "sos"
   },
   {
     "id": 6,
@@ -45,11 +67,17 @@
     "problem": "Controlling home appliances safely from a microcontroller needs isolation and a board that tolerates noisy loads.",
     "built": "An ESP32-based home automation system with a custom four-layer control board designed in KiCad: relay drivers, optocoupler isolation and EMI suppression.",
     "result": "Produced the Gerber files, BOM and assembly drawings (design complete, not fabricated).",
-    "tech": ["ESP32", "KiCad", "4-layer PCB"],
+    "tech": [
+      "ESP32",
+      "KiCad",
+      "4-layer PCB"
+    ],
     "category": "PCB",
     "github": null,
     "media": null,
-    "featured": false
+    "featured": false,
+    "summary": "ESP32 home automation with a custom four-layer control board designed in KiCad.",
+    "art": "pcb"
   },
   {
     "id": 4,
@@ -58,11 +86,17 @@
     "problem": "Searching keywords across many files one at a time is slow.",
     "built": "A C++17 tool that walks directories recursively and searches with multiple threads, using a mutex for thread-safe results and chrono to compare single- and multi-threaded run times.",
     "result": null,
-    "tech": ["C++17", "Multithreading", "std::filesystem"],
+    "tech": [
+      "C++17",
+      "Multithreading",
+      "std::filesystem"
+    ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/multi-thread-file-search",
     "media": null,
-    "featured": false
+    "featured": false,
+    "summary": "Multi-threaded C++17 keyword search that times single- against multi-threaded runs.",
+    "art": "threads"
   },
   {
     "id": 5,
@@ -71,10 +105,17 @@
     "problem": "Practising object-oriented design and data persistence on a familiar domain.",
     "built": "A console banking app in C++ with account creation, password login, deposits, withdrawals, transaction history and file-based storage.",
     "result": null,
-    "tech": ["C++", "OOP", "File handling", "STL"],
+    "tech": [
+      "C++",
+      "OOP",
+      "File handling",
+      "STL"
+    ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/Bank-management-system",
     "media": null,
-    "featured": false
+    "featured": false,
+    "summary": "Console banking app in C++ with login, transactions and file-based storage.",
+    "art": "ledger"
   }
 ]
