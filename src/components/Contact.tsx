@@ -3,19 +3,41 @@ import { Github, Linkedin, Mail, Send } from 'lucide-react';
 import { profile } from '../data/content';
 import Section from './Section';
 
+type Status = 'idle' | 'sending' | 'sent' | 'error' | 'mail-app';
+
 const Contact = ({ active }: { active: boolean }) => {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
-  const [opened, setOpened] = useState(false);
+  const [status, setStatus] = useState<Status>('idle');
   const change = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // shortcut: mailto cannot report success/failure; stage 3 needs a form service for "Message sent"
-    const subject = encodeURIComponent(`Portfolio message from ${form.name}`);
-    const body = encodeURIComponent(`${form.message}\n\nFrom: ${form.name} <${form.email}>`);
-    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
-    setOpened(true); // keep the text so nothing is lost if the mail app didn't open
+    const button = e.currentTarget.querySelector('button[type="submit"]');
+    if (!profile.formKey) {
+      // No form service configured: hand the message to the visitor's mail app and keep the text.
+      const subject = encodeURIComponent(`Portfolio message from ${form.name}`);
+      const body = encodeURIComponent(`${form.message}\n\nFrom: ${form.name} <${form.email}>`);
+      window.dispatchEvent(new CustomEvent('message-transmit'));
+      window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
+      setStatus('mail-app');
+      return;
+    }
+    setStatus('sending');
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ access_key: profile.formKey, subject: `Portfolio message from ${form.name}`, ...form }),
+      });
+      const data = (await res.json()) as { success?: boolean };
+      if (!res.ok || !data.success) throw new Error('send failed');
+      setStatus('sent');
+      setForm({ name: '', email: '', message: '' });
+      window.dispatchEvent(new CustomEvent('message-sent', { detail: { el: button } }));
+    } catch {
+      setStatus('error'); // the visitor's text stays in the form
+    }
   };
 
   const links = [
@@ -42,14 +64,16 @@ const Contact = ({ active }: { active: boolean }) => {
             <span className="mb-2 block text-sm font-semibold text-mute">Message</span>
             <textarea className="field resize-y" name="message" rows={6} required value={form.message} onChange={change} />
           </label>
-          <button type="submit" className="btn-primary w-full sm:w-auto">
-            <Send className="size-5" aria-hidden /> Send message
+          <button type="submit" disabled={status === 'sending'} className="btn-primary w-full disabled:opacity-60 sm:w-auto">
+            <Send className="size-5" aria-hidden /> {status === 'sending' ? 'Sending…' : 'Send message'}
           </button>
-          <p role="status" className="text-sm text-mute">
-            {opened && `Your email app should now open with the message. If it didn't, email me directly at ${profile.email}.`}
+          <p role="status" className={`min-h-[1.5rem] text-sm ${status === 'sent' ? 'font-semibold text-ok' : status === 'error' ? 'text-signal' : 'text-mute'}`}>
+            {status === 'sent' && 'Message sent. I’ll reply by email.'}
+            {status === 'error' && `Couldn’t send. Your message is still here: try again, or email ${profile.email}.`}
+            {status === 'mail-app' && `Your email app should now open with the message. If it didn’t, email ${profile.email}.`}
           </p>
         </form>
-        <div>
+        <div className="flex flex-col">
           <p className="max-w-[45ch] text-lg leading-relaxed text-ink/85">
             For roles, projects or questions about my work, email is the fastest way to reach me.
           </p>
@@ -57,13 +81,14 @@ const Contact = ({ active }: { active: boolean }) => {
             {links.map(({ label, value, href, Icon }) => (
               <li key={label}>
                 <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="group flex items-center gap-4 py-4 hover:text-signal">
-                  <Icon className="size-5 text-mute group-hover:text-signal" aria-hidden />
-                  <span className="w-24 font-display text-lg font-semibold uppercase">{label}</span>
+                  <Icon className="size-5 shrink-0 text-mute group-hover:text-signal" aria-hidden />
+                  <span className="w-24 shrink-0 font-display text-lg font-semibold uppercase">{label}</span>
                   <span className="truncate text-ink/75 group-hover:text-signal">{value}</span>
                 </a>
               </li>
             ))}
           </ul>
+          <div data-bay="antenna" aria-hidden className="mt-auto hidden h-44 lg:block" />
         </div>
       </div>
     </Section>

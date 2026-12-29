@@ -31,7 +31,8 @@ const Hero = () => (
           <span className="text-mute"> at </span>
           {profile.company ?? <Ph>Company</Ph>}
         </p>
-        <p className="mt-6 max-w-[40ch] text-lg md:text-xl text-ink/85 leading-relaxed">{profile.intro}</p>
+        <p className="mt-2 text-mute">{profile.study}</p>
+        <p className="mt-6 max-w-[48ch] text-lg md:text-xl text-ink/85 leading-relaxed">{profile.intro}</p>
         <div className="mt-9 flex flex-wrap gap-3">
           <a href="#projects" className="btn-primary">
             View projects <ArrowDown className="size-5" aria-hidden />

@@ -2,88 +2,79 @@
   {
     "id": 1,
     "title": "AeroVane",
+    "context": "Open-source project",
     "problem": "Drone logs usually go to third-party clouds, browser tabs freeze on large logs, and ground-control software is a heavy install.",
-    "built": "A local-first flight operations suite for ArduPilot/PX4: a live MAVLink telemetry viewer plotting at 60 FPS, a log analyzer that parses 500 MB+ DataFlash logs off the main thread, a UDP/TCP/WebSocket bridge, and 13 fault detectors (11 rule-based, 2 embedded ML models).",
-    "result": null,
-    "tech": [
-      "TypeScript",
-      "SolidJS",
-      "MAVLink",
-      "Node.js",
-      "Web Workers"
-    ],
+    "built": "An offline-first flight operations suite that runs in the browser: a live MAVLink viewer with 60 FPS charts and parameter editing, a post-flight analyzer for DataFlash logs above 500 MB, and battery, compass, EKF and motor fault reports, including machine-learning anomaly detection.",
+    "result": "Plots graphs and the GPS path within seconds; verified with more than 600 automated tests.",
+    "tech": ["MAVLink", "ArduPilot / PX4", "TypeScript", "Web Workers"],
     "category": "Drones",
     "github": "https://github.com/MdAzullah/AeroVane",
-    "featured": true,
-    "media": null
+    "media": null,
+    "featured": true
   },
   {
     "id": 2,
     "title": "Autonomous Indoor AMR",
-    "problem": "Showing how a mobile robot explores and maps an unknown room, with every part of the ROS 2 system visible and explainable.",
-    "built": "A ROS 2 Humble and Gazebo Fortress skid-steer robot that explores an indoor room with LiDAR obstacle avoidance while SLAM Toolbox builds the map, with odometry, TF and an RGB camera in RViz2, launched by one command.",
+    "context": "Solo simulation project",
+    "problem": "Showing how a mobile robot explores and maps an unknown room on its own, with every part of the ROS 2 system visible and explainable.",
+    "built": "A four-wheel skid-steer robot in Gazebo that explores an indoor room while SLAM Toolbox builds the map from LiDAR and odometry. I wrote the obstacle-avoidance node (LiDAR and odometry to velocity commands, with safety and recovery behaviour), modelled the robot in URDF/xacro and SDF, and split the system into four ROS 2 packages started by one launch command.",
     "result": null,
-    "tech": [
-      "ROS 2",
-      "Python",
-      "Gazebo",
-      "SLAM Toolbox",
-      "LiDAR"
-    ],
+    "tech": ["ROS 2 Humble", "Gazebo", "SLAM Toolbox", "Python"],
     "category": "Robotics",
     "github": "https://github.com/MdAzullah/Autonomous-Indoor-AMR",
-    "featured": true,
-    "media": null
+    "media": null,
+    "featured": true
   },
   {
     "id": 3,
     "title": "Guardian Beacon",
+    "context": "B.Tech minor project",
     "problem": "Guardians need to know where a child is and get an alert immediately in an emergency.",
-    "built": "An ESP32 + A9G (GPS/2G GSM) tracker that reports location and device health to Firebase every 5 s, with a web dashboard. A long press on SOS sends a website alert, an SMS with the location, and a phone call. Self-healing firmware recovers the modem and Wi-Fi.",
-    "result": null,
-    "tech": [
-      "Embedded C",
-      "ESP-IDF",
-      "ESP32",
-      "GPS/GSM",
-      "Firebase"
-    ],
+    "built": "Firmware for an ESP32 + A9G (GPS/GSM) safety device with GPS tracking and SMS/call SOS alerts, plus a web dashboard for live location and history.",
+    "result": "Sends live coordinates within about 3 seconds of an SOS, validated in over 50 field-test cycles.",
+    "tech": ["ESP32", "A9G", "ESP-IDF", "Firebase", "Leaflet"],
     "category": "Embedded",
     "github": "https://github.com/MdAzullah/Safty-device",
-    "featured": true,
-    "media": null
+    "media": null,
+    "featured": true
+  },
+  {
+    "id": 6,
+    "title": "Smart home automation system",
+    "context": "Diploma major project",
+    "problem": "Controlling home appliances safely from a microcontroller needs isolation and a board that tolerates noisy loads.",
+    "built": "An ESP32-based home automation system with a custom four-layer control board designed in KiCad: relay drivers, optocoupler isolation and EMI suppression.",
+    "result": "Produced the Gerber files, BOM and assembly drawings (design complete, not fabricated).",
+    "tech": ["ESP32", "KiCad", "4-layer PCB"],
+    "category": "PCB",
+    "github": null,
+    "media": null,
+    "featured": false
   },
   {
     "id": 4,
     "title": "Multi-threaded File Search",
+    "context": null,
     "problem": "Searching keywords across many files one at a time is slow.",
     "built": "A C++17 tool that walks directories recursively and searches with multiple threads, using a mutex for thread-safe results and chrono to compare single- and multi-threaded run times.",
     "result": null,
-    "tech": [
-      "C++17",
-      "Multithreading",
-      "std::filesystem"
-    ],
+    "tech": ["C++17", "Multithreading", "std::filesystem"],
     "category": "C++",
     "github": "https://github.com/MdAzullah/multi-thread-file-search",
-    "featured": false,
-    "media": null
+    "media": null,
+    "featured": false
   },
   {
     "id": 5,
     "title": "Bank Management System",
+    "context": null,
     "problem": "Practising object-oriented design and data persistence on a familiar domain.",
     "built": "A console banking app in C++ with account creation, password login, deposits, withdrawals, transaction history and file-based storage.",
     "result": null,
-    "tech": [
-      "C++",
-      "OOP",
-      "File handling",
-      "STL"
-    ],
+    "tech": ["C++", "OOP", "File handling", "STL"],
     "category": "C++",
     "github": "https://github.com/MdAzullah/Bank-management-system",
-    "featured": false,
-    "media": null
+    "media": null,
+    "featured": false
   }
 ]

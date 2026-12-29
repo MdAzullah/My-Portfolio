@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import { buildArm, buildBlock, buildDog, buildDrone, buildPlane, buildRover, makeBeam } from './models';
+import { buildAntenna, buildArm, buildBlock, buildDog, buildDrone, buildPackage, buildPlane, buildRover, makeBeam, makeRing, makeShadow } from './models';
 import { robotStore } from './store';
 
 // ---------- Drone tuning (PD controller, screen pixels) ----------
@@ -13,6 +13,9 @@ const TILT_PER_ACCEL = 1 / 9000; // rad per px/s² of acceleration
 const HOVER_OFFSET = { x: 56, y: -80 }; // px from the pointer: beside and above
 const IDLE_LAND_MS = 8000;
 const DRONE_SCALE = 54;
+const SPOOL_UP_S = 0.35; // props spin up before lift-off
+const LANDING_SPEED = 220; // px/s cap on final approach
+const LANDING_ZONE = 140; // px from the pad where final approach starts
 
 // ---------- Section robots ----------
 const ARM_L1 = 250;
@@ -20,6 +23,7 @@ const ARM_L2 = 250;
 const ARM_VIEW_YAW = 0.3; // must match buildArm view rotation.y (foreshortening compensation)
 const SURVEY_PASS_S = 0.75; // one mapping pass; 2 passes + turn < 2 s
 const SURVEY_TURN_S = 0.2;
+const PHOTO_EVERY_S = 0.09; // survey camera trigger interval
 
 const INTERACTIVE = 'a, button, [data-scan]';
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -27,9 +31,10 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const onScreen = (r: DOMRect, H: number, top = 0) => r.width > 0 && r.bottom > top && r.top < H;
 const setLayer = (o: THREE.Object3D, l: number) => o.traverse((c) => c.layers.set(l));
+const opacityOf = (m: THREE.Mesh | THREE.LineSegments) => m.material as THREE.MeshBasicMaterial;
 
 type Pt = { x: number; y: number };
-type ArmStep = { to: Pt; d: number; then?: 'grip' | 'release' };
+type ArmStep = { to: Pt; d: number; then?: 'grip' | 'release'; arc?: boolean };
 
 const Pad = ({ size }: { size: number }) => (
   <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
@@ -68,9 +73,10 @@ export default function RobotLayer() {
     const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1f23, 1.7);
     const sun = new THREE.DirectionalLight(0xffffff, 2.2);
     sun.position.set(-400, 800, 900);
-    hemi.layers.enableAll();
-    sun.layers.enableAll();
-    scene.add(hemi, sun);
+    const rim = new THREE.DirectionalLight(0xffc9a3, 0.7); // warm back light for silhouettes
+    rim.position.set(600, 200, -500);
+    for (const l of [hemi, sun, rim]) l.layers.enableAll();
+    scene.add(hemi, sun, rim);
 
     const resize = () => {
       W = window.innerWidth;
@@ -81,6 +87,55 @@ export default function RobotLayer() {
       camera.bottom = -H;
       camera.updateProjectionMatrix();
       dirty = true;
+    };
+
+    // ---------- effects: expanding rings and camera-trigger frames ----------
+    type Fx = { m: THREE.Mesh | THREE.LineSegments; t: number; dur: number; from: number; to: number; op: number; frame?: boolean };
+    const fx: Fx[] = [];
+    const ringPool: THREE.Mesh[] = [];
+    const spawnRing = (x: number, y: number, o: { color: number; from: number; to: number; dur: number; op: number; layer: number; squash?: number }) => {
+      let m = ringPool.find((r) => !r.visible && opacityOf(r).color.getHex() === o.color);
+      if (!m) {
+        m = makeRing(o.color);
+        ringPool.push(m);
+        scene.add(m);
+      }
+      setLayer(m, o.layer);
+      m.visible = true;
+      m.position.set(x, -y, 350);
+      m.userData.squash = o.squash ?? 1;
+      fx.push({ m, t: 0, dur: o.dur, from: o.from, to: o.to, op: o.op });
+    };
+    const framePool: THREE.LineSegments[] = [];
+    const frameGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1));
+    const spawnFrame = (x: number, y: number, w: number, h: number) => {
+      let m = framePool.find((f) => !f.visible);
+      if (!m) {
+        m = new THREE.LineSegments(frameGeo, new THREE.LineBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0, depthWrite: false }));
+        framePool.push(m);
+        scene.add(m);
+      }
+      m.visible = true;
+      m.position.set(x, -y, 30);
+      m.scale.set(w, h, 1);
+      fx.push({ m, t: 0, dur: 0.55, from: 1, to: 1, op: 0.55, frame: true });
+    };
+    const updateFx = (dt: number) => {
+      for (let i = fx.length - 1; i >= 0; i--) {
+        const f = fx[i];
+        f.t += dt;
+        const k = clamp(f.t / f.dur, 0, 1);
+        opacityOf(f.m).opacity = f.op * (1 - k) * (1 - k);
+        if (!f.frame) {
+          const s = f.from + (f.to - f.from) * (1 - (1 - k) ** 3);
+          f.m.scale.set(s, s * (f.m.userData.squash as number), 1);
+        }
+        if (k >= 1) {
+          f.m.visible = false;
+          fx.splice(i, 1);
+        }
+      }
+      return fx.length > 0;
     };
 
     // ---------- input ----------
@@ -114,17 +169,32 @@ export default function RobotLayer() {
     // ---------- drone ----------
     const drone = buildDrone();
     drone.root.scale.setScalar(coarse ? DRONE_SCALE * 0.5 : DRONE_SCALE);
+    const parcel = buildPackage();
+    parcel.position.set(0, -0.5, 0.05);
+    parcel.visible = false;
+    drone.body.add(parcel);
     const scanBeam = makeBeam();
-    scene.add(drone.root, scanBeam);
-    setLayer(drone.root, 1);
-    setLayer(scanBeam, 1);
+    const droneShadow = makeShadow(0.5);
+    scene.add(droneShadow, drone.root, scanBeam);
+    for (const o of [drone.root, scanBeam, droneShadow]) setLayer(o, 1);
     const heroPad = () => document.querySelector('#drone-pad svg');
     const padPoint = (el: Element): Pt => {
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 - 12 };
     };
     const startOn = heroPad() && heroPad()!.getBoundingClientRect().width > 0 ? heroPad()! : cornerPad;
-    const D = { ...padPoint(startOn), vx: 0, vy: 0, ax: 0, ay: 0, roll: 0, pitch: 0, rpm: 0, hdg: 0, landed: true as boolean, on: startOn as Element | null };
+    const D = {
+      ...padPoint(startOn),
+      vx: 0, vy: 0, ax: 0, ay: 0, roll: 0, pitch: 0, yaw: 0, rpm: 0, hdg: 0, spool: 0, sh: 0,
+      landed: true as boolean,
+      on: startOn as Element | null,
+    };
+    // package run after a message is really sent: pickup at the button → fly off-screen → come back
+    let mission: { phase: 'pickup' | 'carry' | 'away'; t: number; el: Element } | null = null;
+    const onSent = (e: Event) => {
+      const el = (e as CustomEvent<{ el: Element }>).detail?.el;
+      if (el && !robotStore.get().parked) mission = { phase: 'pickup', t: 0, el };
+    };
     const tel = { alt: document.getElementById('tel-alt'), spd: document.getElementById('tel-spd'), hdg: document.getElementById('tel-hdg') };
     let telT = 0;
     const gw = new THREE.Vector3();
@@ -137,9 +207,31 @@ export default function RobotLayer() {
       let target: Pt | null = null;
       let landOn: Element | null = null;
       let scanEl: Element | null = null;
+      let speedCap = MAX_SPEED;
 
-      if (parked) landOn = cornerPad;
-      else if (coarse) {
+      if (mission && !parked) {
+        mission.t += dt;
+        if (mission.phase === 'pickup') {
+          const r = mission.el.getBoundingClientRect();
+          target = { x: r.left + r.width / 2, y: r.top - 30 };
+          if ((Math.hypot(target.x - D.x, target.y - D.y) < 12 && mission.t > 0.4) || mission.t > 2) {
+            mission = { ...mission, phase: 'carry', t: 0 };
+            parcel.visible = true;
+          }
+        } else if (mission.phase === 'carry') {
+          target = { x: W + 220, y: -220 };
+          speedCap = 900;
+          if (mission.t > 1.4) mission = { ...mission, phase: 'away', t: 0 };
+        } else {
+          target = { x: W + 220, y: -220 };
+          parcel.visible = false;
+          if (mission.t > 1.2) mission = null; // returns to normal flight from off-screen
+        }
+      } else if (parked) {
+        mission = null;
+        parcel.visible = false;
+        landOn = cornerPad;
+      } else if (coarse) {
         target = tap && now < tap.until
           ? { x: tap.x + 30, y: tap.y - 70 }
           : { x: 22, y: H * 0.42 + clamp(scrollVel * 2, -70, 70) }; // phones: ride the flight path in the left margin
@@ -156,12 +248,18 @@ export default function RobotLayer() {
         if (D.landed && D.on === landOn) {
           Object.assign(D, padPoint(landOn), { vx: 0, vy: 0, ax: 0, ay: 0 });
         } else {
-          D.landed = false;
           target = padPoint(landOn);
+          if (Math.hypot(target.x - D.x, target.y - D.y) < LANDING_ZONE) speedCap = LANDING_SPEED;
         }
-      } else D.landed = false;
+      }
+      if (D.landed && target && !(landOn && D.on === landOn)) {
+        // take off: spin the props up first, kick up dust
+        D.landed = false;
+        D.spool = SPOOL_UP_S;
+        spawnRing(D.x, D.y + 14, { color: 0xc9cfd2, from: 18, to: 80, dur: 0.7, op: 0.35, layer: 1, squash: 0.3 });
+      }
 
-      if (!D.landed && target) {
+      if (!D.landed && target && D.spool <= 0) {
         const steps = 4;
         const h = dt / steps;
         for (let i = 0; i < steps; i++) {
@@ -170,38 +268,54 @@ export default function RobotLayer() {
           D.vx += D.ax * h;
           D.vy += D.ay * h;
           const sp = Math.hypot(D.vx, D.vy);
-          if (sp > MAX_SPEED) {
-            D.vx *= MAX_SPEED / sp;
-            D.vy *= MAX_SPEED / sp;
+          if (sp > speedCap) {
+            D.vx *= speedCap / sp;
+            D.vy *= speedCap / sp;
           }
           D.x += D.vx * h;
           D.y += D.vy * h;
         }
         if (landOn && Math.hypot(target.x - D.x, target.y - D.y) < 5 && Math.hypot(D.vx, D.vy) < 60) {
           Object.assign(D, target, { landed: true, on: landOn, vx: 0, vy: 0 });
+          spawnRing(D.x, D.y + 14, { color: 0xc9cfd2, from: 18, to: 70, dur: 0.6, op: 0.3, layer: 1, squash: 0.3 });
         }
+      }
+      if (D.spool > 0) {
+        D.spool -= dt;
+        D.ax = D.ay = 0;
       }
 
       const speed = Math.hypot(D.vx, D.vy);
       const accel = Math.hypot(D.ax, D.ay);
-      D.roll = damp(D.roll, D.landed ? 0 : clamp(D.ax * TILT_PER_ACCEL, -MAX_TILT, MAX_TILT), 12, dt);
-      D.pitch = damp(D.pitch, D.landed ? 0 : clamp(D.ay * TILT_PER_ACCEL * 0.6, -MAX_TILT / 2, MAX_TILT / 2), 12, dt);
+      const flying = !D.landed && D.spool <= 0;
+      D.roll = damp(D.roll, flying ? clamp(D.ax * TILT_PER_ACCEL, -MAX_TILT, MAX_TILT) : 0, 12, dt);
+      D.pitch = damp(D.pitch, flying ? clamp(D.ay * TILT_PER_ACCEL * 0.6, -MAX_TILT / 2, MAX_TILT / 2) : 0, 12, dt);
+      D.yaw = damp(D.yaw, flying ? clamp(D.vx / MAX_SPEED, -1, 1) * 0.4 : 0, 3, dt); // turns gently into the direction of travel
       const climb = Math.max(0, -D.vy);
-      D.rpm = damp(D.rpm, D.landed ? 0 : 32 + Math.min(45, accel * 0.006) + climb * 0.02, D.landed ? 2.5 : 6, dt);
+      D.rpm = damp(D.rpm, D.landed ? 0 : 32 + Math.min(45, accel * 0.006) + climb * 0.02, D.landed ? 2.5 : D.spool > 0 ? 9 : 6, dt);
       if (speed > 8) D.hdg = ((Math.atan2(D.vx, -D.vy) * 180) / Math.PI + 360) % 360;
 
-      const bob = D.landed ? 0 : Math.sin(now * 0.003) * 3;
-      drone.root.position.set(D.x, -(D.y + bob), 300);
-      drone.body.rotation.z = -D.roll;
-      drone.body.rotation.x = D.pitch;
+      // hover drift: two incommensurate sines read as air, not a metronome
+      const drift = flying ? 1 : 0;
+      const bx = drift * (Math.sin(now * 0.0017) * 1.6);
+      const by = drift * (Math.sin(now * 0.0021) * 2.6 + Math.sin(now * 0.0037 + 1) * 1.4);
+      const lift = D.spool > 0 ? (1 - D.spool / SPOOL_UP_S) * -4 : 0;
+      drone.root.position.set(D.x + bx, -(D.y + by + lift), 300);
+      drone.body.rotation.set(D.pitch, D.yaw, -D.roll);
       for (const p of drone.props) {
         p.g.rotation.y += p.dir * D.rpm * dt;
-        (p.disc.material as THREE.MeshBasicMaterial).opacity = clamp((D.rpm - 12) / 45, 0, 1) * 0.32;
+        opacityOf(p.disc).opacity = clamp((D.rpm - 12) / 45, 0, 1) * 0.32;
       }
+      drone.strobe.visible = !D.landed && now % 1300 < 70;
+      // shadow on the page: under the skids when landed, offset and softer in flight
+      D.sh = damp(D.sh, flying ? 1 : 0, 4, dt);
+      droneShadow.position.set(D.x + D.sh * 22, -(D.y + 16 + D.sh * 46), 10);
+      droneShadow.scale.set(64 + D.sh * 14, 14 + D.sh * 6, 1);
+      opacityOf(droneShadow).opacity = 0.55 - D.sh * 0.3;
 
       // camera scan light on the hovered item
-      const beamMat = scanBeam.material as THREE.MeshBasicMaterial;
-      if (scanEl && !D.landed) {
+      const beamMat = opacityOf(scanBeam);
+      if (scanEl && flying) {
         const r = scanEl.getBoundingClientRect();
         drone.root.updateMatrixWorld(true);
         drone.gimbal.getWorldPosition(gw);
@@ -227,47 +341,57 @@ export default function RobotLayer() {
         if (tel.spd) tel.spd.textContent = `${Math.round(speed)}`.padStart(4, ' ');
         if (tel.hdg) tel.hdg.textContent = `${Math.round(D.hdg)}`.padStart(3, '0');
       }
-      return !D.landed || D.rpm > 0.5 || beamMat.opacity > 0.005;
+      return !D.landed || D.rpm > 0.5 || beamMat.opacity > 0.005 || !!mission;
     };
 
     // ---------- About: robot dog ----------
     const dog = buildDog();
     dog.root.scale.setScalar(76);
-    scene.add(dog.root);
+    const dogShadow = makeShadow(0.6);
+    scene.add(dogShadow, dog.root);
     const G = { phase: 'wait' as 'wait' | 'walk' | 'sit', t: 0, sit: 0, walk: 0, yaw: 0.9, pitch: 0 };
-    const updateDog = (dt: number) => {
+    const updateDog = (dt: number, now: number) => {
       const bay = document.querySelector('[data-bay="dog"]');
       const r = bay?.getBoundingClientRect();
-      dog.root.visible = !!r && onScreen(r, H);
+      dog.root.visible = dogShadow.visible = !!r && onScreen(r, H);
       if (!r || !dog.root.visible) return false;
       const parked = robotStore.get().parked;
       if (G.phase === 'wait' && r.top < H * 0.85) G.phase = parked ? 'sit' : 'walk';
       if (G.phase === 'wait') {
-        dog.root.visible = false;
+        dog.root.visible = dogShadow.visible = false;
         return false;
       }
       let offset = 0;
-      if (G.phase === 'walk') {
+      const walking = G.phase === 'walk';
+      if (walking) {
         G.t += dt;
         const k = clamp(G.t / 1.8, 0, 1);
         offset = (1 - ease(k)) * 280;
-        G.walk += dt * 9;
+        G.walk += dt * 9 * (0.4 + 0.6 * (1 - k)); // slows its stride as it arrives
         if (k >= 1) G.phase = 'sit';
       }
-      if (G.phase === 'sit') G.sit = parked ? 1 : damp(G.sit, 1, 5, dt);
+      if (G.phase === 'sit') G.sit = parked ? 1 : damp(G.sit, 1, 4, dt);
+      // trot: diagonal leg pairs share a phase
       for (const leg of dog.legs) {
         const ph = G.walk + (leg.front ? 0 : Math.PI) + (leg.side > 0 ? 0 : Math.PI);
-        const walking = G.phase === 'walk';
         const swing = walking ? Math.sin(ph) * 0.45 : 0;
-        const lift = walking ? Math.max(0, -Math.sin(ph)) * 0.7 : 0;
+        const lift = walking ? Math.max(0, -Math.sin(ph)) * 0.75 : 0;
         leg.hip.rotation.z = swing + (leg.front ? -G.sit * 0.38 : G.sit * 1.15);
         leg.knee.rotation.z = (leg.front ? lift : -lift) + (leg.front ? 0 : -G.sit * 2.2);
       }
+      const breathe = parked ? 0 : Math.sin(now * 0.0025) * 0.008;
+      dog.torso.position.y = 0.07 + (walking ? Math.abs(Math.sin(G.walk)) * 0.035 : breathe);
+      dog.torso.rotation.x = walking ? Math.sin(G.walk) * 0.03 : 0;
       dog.body.rotation.z = G.sit * 0.38;
       dog.body.position.y = 0.55 - G.sit * 0.2;
+      dog.head.position.y = 0.44 + (walking ? Math.sin(G.walk * 2) * 0.02 : 0);
+      const blink = !parked && now % 3700 < 110;
+      dog.eyes.forEach((e) => (e.scale.y = blink ? 0.15 : 1));
       const x = r.left + r.width / 2 + offset;
       const y = r.bottom - 4;
       dog.root.position.set(x, -y, 100);
+      dogShadow.position.set(x - 6, -(y + 2), 5);
+      dogShadow.scale.set(150, 22, 1);
       // head follows the cursor once seated
       const hx = x - 40;
       const hy = y - 60;
@@ -276,17 +400,18 @@ export default function RobotLayer() {
       G.pitch = damp(G.pitch, look ? clamp(-(pointer.y - hy) / 400, -0.4, 0.45) : 0, 6, dt);
       dog.head.rotation.y = G.yaw;
       dog.head.rotation.z = G.pitch;
-      return G.phase === 'walk' || Math.abs(G.sit - 1) > 0.01 || look;
+      return !parked;
     };
 
     // ---------- Skills: 6-axis arm ----------
     const arm = buildArm(ARM_L1, ARM_L2);
     const block = buildBlock();
+    const armShadow = makeShadow(0.6);
     block.visible = false;
-    scene.add(arm.root, block);
+    scene.add(armShadow, arm.root, block);
     // grip positions are relative to the arm base (bay bottom-centre), screen axes
     const idle: Pt = { x: -20, y: -arm.shoulderY - 420 }; // stands upright in its bay, elbow toward the plate
-    const A = { grip: { ...idle }, steps: [] as ArmStep[], i: 0, t: 0, from: { ...idle }, holding: false, dropT: 0, plate: null as HTMLElement | null };
+    const A = { grip: { ...idle }, steps: [] as ArmStep[], i: 0, t: 0, from: { ...idle }, holding: false, dropT: 0, plate: null as HTMLElement | null, drop: { x: 0, y: 0 } };
     const onPick = (e: Event) => {
       const btn = (e as CustomEvent<{ el: Element }>).detail?.el;
       const bay = document.querySelector('[data-bay="arm"]');
@@ -306,13 +431,15 @@ export default function RobotLayer() {
       A.plate?.removeAttribute('data-receiving');
       A.plate = plate;
       plate.setAttribute('data-receiving', '');
+      A.drop = rel(px, py);
       A.steps = [
-        { to: rel(bx, by - 80), d: 0.4 },
-        { to: rel(bx, by - 22), d: 0.14, then: 'grip' },
-        { to: rel(bx, by - 110), d: 0.18 },
-        { to: rel(px, py - 110), d: 0.5 },
-        { to: rel(px, py - 22), d: 0.14, then: 'release' },
-        { to: idle, d: 0.45 },
+        { to: rel(bx, by - 80), d: 0.42 },
+        { to: rel(bx, by - 22), d: 0.16, then: 'grip' },
+        { to: rel(bx, by - 100), d: 0.2 },
+        { to: rel(px, py - 100), d: 0.6, arc: true },
+        { to: rel(px, py - 22), d: 0.18, then: 'release' },
+        { to: rel(px, py - 90), d: 0.15 },
+        { to: idle, d: 0.5 },
       ];
       A.i = 0;
       A.t = 0;
@@ -322,7 +449,7 @@ export default function RobotLayer() {
     const updateArm = (dt: number) => {
       const bay = document.querySelector('[data-bay="arm"]');
       const r = bay?.getBoundingClientRect();
-      arm.root.visible = !!r && onScreen(r, H);
+      arm.root.visible = armShadow.visible = !!r && onScreen(r, H);
       if (!r || !arm.root.visible) {
         block.visible = false;
         return false;
@@ -333,13 +460,14 @@ export default function RobotLayer() {
         const s = A.steps[A.i];
         A.t += dt;
         const k = ease(clamp(A.t / s.d, 0, 1));
-        A.grip = { x: A.from.x + (s.to.x - A.from.x) * k, y: A.from.y + (s.to.y - A.from.y) * k };
+        A.grip = { x: A.from.x + (s.to.x - A.from.x) * k, y: A.from.y + (s.to.y - A.from.y) * k - (s.arc ? Math.sin(Math.PI * k) * 70 : 0) };
         if (A.t >= s.d) {
           if (s.then === 'grip') A.holding = true;
           if (s.then === 'release') {
             A.holding = false;
-            A.dropT = 0.25;
+            A.dropT = 0.3;
             A.plate?.removeAttribute('data-receiving');
+            spawnRing(base.x + A.drop.x, base.y + A.drop.y, { color: 0xff6a13, from: 20, to: 110, dur: 0.7, op: 0.6, layer: 0, squash: 0.35 });
           }
           A.i++;
           A.t = 0;
@@ -363,10 +491,13 @@ export default function RobotLayer() {
       arm.shoulder.rotation.z = t1;
       arm.elbow.rotation.z = t2;
       arm.wrist.rotation.z = -(t1 + t2) - Math.PI / 2;
-      arm.roll.rotation.x = A.holding ? Math.sin(A.t * 6) * 0.15 : 0;
-      const open = A.holding ? 30 : A.i < A.steps.length ? 36 : 12;
+      arm.roll.rotation.x = damp(arm.roll.rotation.x, A.holding ? 0.35 : 0, 6, dt); // wrist roll while carrying
+      const open = A.holding ? 30 : busy ? 36 : 14;
       arm.fingers.forEach((f, i) => (f.position.y = damp(f.position.y, (i ? 1 : -1) * open, 14, dt)));
+      arm.ledMat.color.setHex(busy ? 0xff6a13 : 0x6f787c);
       arm.root.position.set(base.x, -base.y, 0);
+      armShadow.position.set(base.x, -(base.y + 2), -50);
+      armShadow.scale.set(170, 30, 1);
       if (A.holding || A.dropT > 0) {
         if (!A.holding) A.dropT -= dt;
         block.visible = A.holding || A.dropT > 0;
@@ -379,13 +510,29 @@ export default function RobotLayer() {
     const rover = buildRover();
     rover.root.scale.setScalar(34);
     const roverBeam = makeBeam(0xffe2c4, 0.1);
-    scene.add(rover.root, roverBeam);
+    const roverShadow = makeShadow(0.6);
+    const sweep = new THREE.Group(); // LiDAR: faint range ring + rotating sector
+    sweep.add(new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.12, depthWrite: false })));
+    sweep.add(new THREE.Mesh(new THREE.RingGeometry(0.15, 1, 24, 1, 0, 0.6), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })));
+    // dust kicked up by the wheels
+    const DUST = 36;
+    const dustPos = new Float32Array(DUST * 3);
+    const dustCol = new Float32Array(DUST * 3);
+    const dustLife = new Float32Array(DUST);
+    const dustVel = new Float32Array(DUST * 2);
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 3.5, vertexColors: true, sizeAttenuation: false, depthWrite: false }));
+    scene.add(roverShadow, sweep, rover.root, roverBeam, dust);
+    let dustNext = 0;
     const R = { y: -1, heading: 0, lit: -1 };
-    const updateRover = (dt: number) => {
+    const updateRover = (dt: number, now: number) => {
       const ol = document.querySelector('[data-bay="rover"]') as HTMLElement | null;
       const r = ol?.getBoundingClientRect();
-      rover.root.visible = !!r && onScreen(r, H);
-      if (!ol || !r || !rover.root.visible) {
+      const vis = !!r && onScreen(r, H);
+      rover.root.visible = roverShadow.visible = sweep.visible = dust.visible = vis;
+      if (!ol || !r || !vis) {
         roverBeam.visible = false;
         return false;
       }
@@ -403,6 +550,11 @@ export default function RobotLayer() {
       const moving = Math.abs(vel) > 12;
       R.heading = damp(R.heading, moving ? (vel > 0 ? -Math.PI / 2 : Math.PI / 2) : 0, 8, dt);
       rover.wheels.forEach((w) => (w.rotation.y += vel * dt * 0.06));
+      // suspension: chassis bobs over the "terrain" while driving
+      const m = clamp(Math.abs(vel) / 200, 0, 1);
+      rover.chassis.position.y = Math.sin(now * 0.025) * 0.02 * m;
+      rover.chassis.rotation.x = Math.sin(now * 0.017) * 0.04 * m;
+      rover.head.rotation.y = damp(rover.head.rotation.y, moving ? Math.sin(now * 0.002) * 0.9 : -0.5, 4, dt);
       const lit = !parked && !moving ? stops.findIndex((s) => Math.abs(R.y - s) < 6) : -1;
       if (lit !== R.lit) {
         items.forEach((li, i) => li.classList.toggle('lit', i === lit));
@@ -413,28 +565,67 @@ export default function RobotLayer() {
       const y = r.top + R.y;
       rover.root.position.set(x, -y, 80);
       rover.root.rotation.z = R.heading;
+      roverShadow.position.set(x + 3, -(y + 6), 5);
+      roverShadow.scale.set(64, 44, 1);
+      sweep.visible = !parked;
+      sweep.position.set(x, -y, 4);
+      sweep.scale.setScalar(64);
+      sweep.children[1].rotation.z -= dt * 3.2;
       roverBeam.visible = lit >= 0;
       if (lit >= 0) {
         roverBeam.position.set(x + 20, -y, 70);
         roverBeam.rotation.z = Math.PI / 2;
         roverBeam.scale.set(46, 170, 46);
       }
-      return moving;
+      // dust
+      dustNext -= dt;
+      if (moving && dustNext <= 0) {
+        dustNext = 0.03;
+        const i = dustLife.findIndex((l) => l <= 0);
+        if (i >= 0) {
+          const back = vel > 0 ? -1 : 1; // behind the direction of travel (screen y)
+          dustLife[i] = 0.7;
+          dustPos[i * 3] = x + (Math.random() - 0.5) * 28;
+          dustPos[i * 3 + 1] = -(y + back * 16);
+          dustPos[i * 3 + 2] = 3;
+          dustVel[i * 2] = (Math.random() - 0.5) * 50;
+          dustVel[i * 2 + 1] = -back * (20 + Math.random() * 30);
+        }
+      }
+      let anyDust = false;
+      for (let i = 0; i < DUST; i++) {
+        if (dustLife[i] <= 0) {
+          dustCol.fill(0, i * 3, i * 3 + 3);
+          continue;
+        }
+        anyDust = true;
+        dustLife[i] -= dt;
+        dustPos[i * 3] += dustVel[i * 2] * dt;
+        dustPos[i * 3 + 1] += dustVel[i * 2 + 1] * dt;
+        const a = clamp(dustLife[i] / 0.7, 0, 1) * 0.45; // fade toward the page colour
+        dustCol[i * 3] = 0.078 + (0.62 - 0.078) * a;
+        dustCol[i * 3 + 1] = 0.09 + (0.6 - 0.09) * a;
+        dustCol[i * 3 + 2] = 0.1 + (0.58 - 0.1) * a;
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+      dustGeo.attributes.color.needsUpdate = true;
+      return moving || anyDust || !parked;
     };
 
     // ---------- Projects: fixed-wing survey ----------
     const plane = buildPlane();
     plane.root.scale.setScalar(60);
     plane.root.visible = false;
+    const planeShadow = makeShadow(0.35);
     const footprint = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.1, depthWrite: false }));
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.8, depthWrite: false }));
-    footprint.visible = edge.visible = false;
-    scene.add(plane.root, footprint, edge);
-    const S = { state: 'wait' as 'wait' | 'fly' | 'done', t: 0 };
+    footprint.visible = edge.visible = planeShadow.visible = false;
+    scene.add(planeShadow, plane.root, footprint, edge);
+    const S = { state: 'wait' as 'wait' | 'fly' | 'done', t: 0, shot: 0 };
     const strips = () => [...document.querySelectorAll<HTMLElement>('[data-strip]')];
     const endSurvey = () => {
       strips().forEach((s) => (s.style.clipPath = ''));
-      plane.root.visible = footprint.visible = edge.visible = false;
+      plane.root.visible = footprint.visible = edge.visible = planeShadow.visible = false;
       S.state = 'done';
     };
     const updatePlane = (dt: number) => {
@@ -479,25 +670,67 @@ export default function RobotLayer() {
         footprint.scale.set(44, r.height, 1);
         edge.position.set(clamp(x, r.left, r.right), -y, 21);
         edge.scale.set(2, r.height, 1);
+        S.shot -= dt;
+        if (S.shot <= 0 && x > r.left && x < r.right) {
+          S.shot = PHOTO_EVERY_S;
+          spawnFrame(x, y, 70, r.height * 0.86); // camera trigger: one survey photo
+        }
       } else {
         list[i].style.clipPath = '';
         footprint.visible = edge.visible = false;
         const next = rs[i + 1] ?? r;
         const y0 = r.top + r.height / 2;
         const y1 = next.top + next.height / 2;
-        const a = -Math.PI / 2 + Math.PI * ((local - SURVEY_PASS_S) / SURVEY_TURN_S);
+        const a = -Math.PI / 2 + Math.PI * ease((local - SURVEY_PASS_S) / SURVEY_TURN_S);
         const cx = dir > 0 ? xr : xl;
         x = cx + dir * Math.cos(a) * 60;
         y = (y0 + y1) / 2 + ((y1 - y0) / 2) * Math.sin(a);
         heading = dir > 0 ? -(a + Math.PI / 2) : Math.PI + (a + Math.PI / 2);
-        bank = 0.7 * dir;
+        bank = 0.8 * dir;
       }
-      plane.root.visible = true;
+      plane.root.visible = planeShadow.visible = true;
       plane.root.position.set(x, -y, 400);
       plane.root.rotation.z = heading;
       plane.body.rotation.x = damp(plane.body.rotation.x, bank, 10, dt);
       plane.prop.rotation.x += dt * 60;
+      planeShadow.position.set(x + 30, -(y + 50), 15);
+      planeShadow.scale.set(120, 40, 1);
+      planeShadow.rotation.z = heading;
       return true;
+    };
+
+    // ---------- Contact: tracking antenna ----------
+    const ant = buildAntenna();
+    ant.root.scale.setScalar(80);
+    const antShadow = makeShadow(0.6);
+    scene.add(antShadow, ant.root);
+    const timers: number[] = [];
+    const onTransmit = () => {
+      const bay = document.querySelector('[data-bay="antenna"]')?.getBoundingClientRect();
+      if (!bay || !onScreen(bay, H) || robotStore.get().parked) return;
+      const x = bay.left + bay.width / 2;
+      const y = bay.bottom - 130;
+      for (let k = 0; k < 3; k++) timers.push(window.setTimeout(() => spawnRing(x, y, { color: 0xff6a13, from: 16, to: 95, dur: 1, op: 0.5, layer: 0 }), k * 220));
+      dirty = true;
+    };
+    const updateAntenna = (dt: number) => {
+      const r = document.querySelector('[data-bay="antenna"]')?.getBoundingClientRect();
+      ant.root.visible = antShadow.visible = !!r && onScreen(r, H);
+      if (!r || !ant.root.visible) return false;
+      const x = r.left + r.width / 2;
+      const y = r.bottom - 6;
+      ant.root.position.set(x, -y, 60);
+      antShadow.position.set(x, -(y + 2), 5);
+      antShadow.scale.set(130, 24, 1);
+      // keep the dish on the drone
+      const dx = D.x - x;
+      const dy = D.y - (y - 130);
+      const parked = robotStore.get().parked;
+      const pan = parked ? -Math.PI / 2 + 0.5 : -Math.PI / 2 + Math.atan2(dx, Math.abs(dy) + 100);
+      const tilt = parked ? 0.6 : clamp(Math.atan2(-dy, Math.abs(dx) + 50), -0.2, 1.3);
+      ant.head.rotation.y = damp(ant.head.rotation.y, pan, 4, dt);
+      ant.tilt.rotation.z = damp(ant.tilt.rotation.z, tilt, 4, dt);
+      return !parked;
     };
 
     // ---------- loop ----------
@@ -507,13 +740,9 @@ export default function RobotLayer() {
       raf = requestAnimationFrame(frame);
       const dt = Math.min((now - last) / 1000, 1 / 30);
       last = now;
-      const a = updateDrone(dt, now);
-      const b = updateDog(dt);
-      const c = updateArm(dt);
-      const d = updateRover(dt);
-      const e = updatePlane(dt);
+      const busy = [updateDrone(dt, now), updateDog(dt, now), updateArm(dt), updateRover(dt, now), updatePlane(dt), updateAntenna(dt), updateFx(dt)].some(Boolean);
       scrollVel *= 0.9;
-      if (!(a || b || c || d || e || dirty || coarse)) return; // idle: skip GPU work
+      if (!(busy || dirty || coarse)) return; // idle: skip GPU work
       dirty = false;
       renderer.setScissorTest(false);
       renderer.clear();
@@ -533,16 +762,23 @@ export default function RobotLayer() {
     window.addEventListener('pointerdown', onDown, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('skill-pick', onPick);
+    window.addEventListener('message-sent', onSent);
+    window.addEventListener('message-sent', onTransmit);
+    window.addEventListener('message-transmit', onTransmit);
     const unsub = robotStore.subscribe(() => (dirty = true));
     raf = requestAnimationFrame(frame);
 
     return () => {
       cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('skill-pick', onPick);
+      window.removeEventListener('message-sent', onSent);
+      window.removeEventListener('message-sent', onTransmit);
+      window.removeEventListener('message-transmit', onTransmit);
       unsub();
       endSurvey();
       document.querySelectorAll('.lit').forEach((el) => el.classList.remove('lit'));

@@ -1,4 +1,4 @@
-# MD Azizullah - Portfolio Website
+# Mohammed Azizullah - Portfolio Website
 
 A modern, futuristic personal portfolio website showcasing projects and skills in Electronics & Communication Engineering, with focus on Embedded Systems, IoT, and AI/ML.
 
@@ -143,7 +143,7 @@ This project is open source and available for personal use.
 
 ## Credits
 
-- Design and Development: MD Azizullah
+- Design and Development: Mohammed Azizullah
 - Icons: Lucide React
 - Animations: Framer Motion
 - Images: Pexels (royalty-free stock photos)

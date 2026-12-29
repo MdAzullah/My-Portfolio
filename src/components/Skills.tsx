@@ -43,10 +43,11 @@ const Skills = ({ active }: { active: boolean }) => {
           {s.usedIn.length ? (
             <ul className="mt-2 space-y-1">
               {s.usedIn.map((p) => (
-                <li key={p.id}><a href={p.github} target="_blank" rel="noopener noreferrer" className="underline decoration-line hover:text-signal hover:decoration-signal">{p.title}</a></li>
+                <li key={p.id}><a href={`#project-${p.id}`} className="underline decoration-line hover:text-signal hover:decoration-signal">{p.title}</a></li>
               ))}
             </ul>
-          ) : <p className="mt-2"><Ph>a project that shows this skill</Ph></p>}
+          ) : !s.note && <p className="mt-2"><Ph>a project that shows this skill</Ph></p>}
+          {s.note && <p className="mt-4 max-w-[55ch] text-ink/75">{s.note}</p>}
         </div>
       </div>
     </Section>
