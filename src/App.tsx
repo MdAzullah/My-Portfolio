@@ -1,4 +1,6 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import Header from './components/Header';
+import { hasWebGL } from './robots/store';
 import FlightPath from './components/FlightPath';
 import Hero from './components/Hero';
 import About from './components/About';
@@ -10,9 +12,21 @@ import { profile, SECTIONS } from './data/content';
 import { useActiveSection } from './hooks/useActiveSection';
 
 const IDS = SECTIONS.map((s) => s.id);
+const RobotLayer = lazy(() => import('./robots/RobotLayer'));
 
 function App() {
   const active = useActiveSection(IDS);
+  const [robots, setRobots] = useState(false);
+  useEffect(() => {
+    // text first: the 3D layer loads when the browser is idle
+    const go = () => hasWebGL() && setRobots(true);
+    if ('requestIdleCallback' in window) {
+      const id = requestIdleCallback(go, { timeout: 1200 });
+      return () => cancelIdleCallback(id);
+    }
+    const t = setTimeout(go, 300);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <>
       <Header active={active} />
@@ -31,6 +45,11 @@ function App() {
           <a href="#home" className="hover:text-signal">Back to top</a>
         </div>
       </footer>
+      {robots && (
+        <Suspense fallback={null}>
+          <RobotLayer />
+        </Suspense>
+      )}
     </>
   );
 }

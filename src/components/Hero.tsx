@@ -1,5 +1,5 @@
 import { ArrowDown, Download, Github, Linkedin, Mail } from 'lucide-react';
-import { profile } from '../data/content';
+import { profile, projects } from '../data/content';
 import Ph from './Ph';
 
 /** Helipad the quadcopter lifts off from (stage 2). */
@@ -41,7 +41,7 @@ const Hero = () => (
               <Download className="size-5" aria-hidden /> Download CV
             </a>
           ) : (
-            <span className="btn border border-dashed border-signal/60 text-signal/90">Download CV [add CV PDF]</span>
+            <span className="btn border border-dashed border-mute/50 text-mute">Download CV [add PDF]</span>
           )}
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-mute">
@@ -49,6 +49,14 @@ const Hero = () => (
           <li><a className="inline-flex items-center gap-2 hover:text-signal" href={profile.linkedin} target="_blank" rel="noopener noreferrer"><Linkedin className="size-4" aria-hidden />LinkedIn</a></li>
           <li><a className="inline-flex items-center gap-2 hover:text-signal" href={`mailto:${profile.email}`}><Mail className="size-4" aria-hidden />{profile.email}</a></li>
         </ul>
+        <div className="mt-10 border-t border-line pt-5">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-mute">Featured work</h2>
+          <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1 font-display text-xl font-semibold uppercase">
+            {projects.filter((p) => p.featured).map((p) => (
+              <li key={p.id}><a href={`#project-${p.id}`} className="hover:text-signal">{p.title}</a></li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="hidden md:flex justify-center" id="drone-pad">
         <Pad />

@@ -4,12 +4,8 @@ import Section from './Section';
 import Ph from './Ph';
 
 const Card = ({ p }: { p: Project }) => (
-  <article className="flex flex-col border border-line bg-panel transition-colors hover:border-signal">
-    {p.featured && (p.media ? (
-      <img src={p.media} alt={`${p.title}`} loading="lazy" className="aspect-[16/9] w-full border-b border-line object-cover" />
-    ) : (
-      <div className="m-3 mb-0 flex aspect-[16/9] items-center justify-center border border-dashed border-signal/60 text-signal/90">[photo or video of {p.title}]</div>
-    ))}
+  <article id={`project-${p.id}`} data-scan className="flex flex-col border border-line bg-panel transition-colors hover:border-signal">
+    {p.media && <img src={p.media} alt={p.title} loading="lazy" className="aspect-[16/9] w-full border-b border-line object-cover" />}
     <div className="flex flex-1 flex-col p-6">
       <p className="text-sm font-semibold uppercase tracking-wider text-mute">{p.category}</p>
       <h3 className="mt-1 font-display text-3xl font-semibold uppercase leading-tight">{p.title}</h3>

@@ -26,9 +26,9 @@ const Contact = ({ active }: { active: boolean }) => {
 
   return (
     <Section id="contact" wp={6} total={6} title="Contact" active={active}>
-      <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.2fr_1fr]">
         <form onSubmit={submit} className="space-y-5 border border-line bg-panel p-6 md:p-8">
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-mute">Name</span>
               <input className="field" name="name" autoComplete="name" required value={form.name} onChange={change} />
@@ -51,7 +51,7 @@ const Contact = ({ active }: { active: boolean }) => {
         </form>
         <div>
           <p className="max-w-[45ch] text-lg leading-relaxed text-ink/85">
-            Open to robotics, UAV and embedded roles, and to project work. The fastest way to reach me is email.
+            For roles, projects or questions about my work, email is the fastest way to reach me.
           </p>
           <ul className="mt-8 divide-y divide-line border-y border-line">
             {links.map(({ label, value, href, Icon }) => (

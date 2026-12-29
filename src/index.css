@@ -40,5 +40,9 @@
   .btn-primary { @apply btn bg-signal text-ground hover:bg-[#ff8442]; }
   .btn-secondary { @apply btn border border-line text-ink hover:border-signal hover:text-signal; }
   .h2 { @apply font-display text-5xl md:text-6xl font-semibold uppercase leading-none tracking-tight text-balance; }
+  .lit { background: linear-gradient(90deg, rgba(255, 226, 196, 0.10), transparent 75%); }
+  .lit h3 { color: #fff; }
+  #work-plate > * { transition: opacity 0.25s; }
+  #work-plate[data-receiving] > * { opacity: 0.15; }
   .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
 }

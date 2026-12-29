@@ -1,17 +1,21 @@
-import { Download } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Download, PlaneLanding, PlaneTakeoff } from 'lucide-react';
+import { robotStore } from '../robots/store';
 import { profile, SECTIONS } from '../data/content';
 
 type Props = { active: string };
 
-const Readout = ({ label, value }: { label: string; value: string }) => (
+const Readout = ({ id, label, unit }: { id: string; label: string; unit: string }) => (
   <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
     <span className="text-mute">{label}</span>
-    <span className="text-ink tabular">{value}</span>
+    <span id={id} className="whitespace-pre text-ink tabular">---</span>
+    <span className="hidden text-mute sm:inline">{unit}</span>
   </span>
 );
 
 const Header = ({ active }: Props) => {
   const wp = SECTIONS.findIndex((s) => s.id === active) + 1;
+  const robots = useSyncExternalStore(robotStore.subscribe, robotStore.get);
   return (
     <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-ground/95">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-signal focus:px-3 focus:py-1 focus:text-ground">
@@ -41,18 +45,29 @@ const Header = ({ active }: Props) => {
             <Download className="size-4" aria-hidden /> CV
           </a>
         ) : (
-          <span className="ml-auto md:ml-0 border border-dashed border-signal/60 px-3 py-1 font-display uppercase text-signal/90">[CV]</span>
+          <span className="ml-auto md:ml-0 border border-dashed border-mute/50 px-3 py-1 font-display uppercase text-mute">[CV]</span>
         )}
       </div>
-      {/* Telemetry strip: ALT/SPD/HDG come from the drone (stage 2); WP is the live section. */}
-      <div className="flex h-8 items-center gap-5 overflow-x-auto border-t border-line bg-panel px-4 font-mono text-xs md:gap-8 md:px-10">
-        <Readout label="ALT" value="---" />
-        <Readout label="SPD" value="---" />
-        <Readout label="HDG" value="---" />
+      {/* Telemetry: ALT/SPD/HDG are written live by the drone (src/robots); WP is the current section. */}
+      <div className="flex h-8 items-center gap-4 overflow-x-auto border-t border-line bg-panel px-4 font-mono text-xs md:gap-8 md:px-10">
+        <Readout id="tel-alt" label="ALT" unit="px" />
+        <Readout id="tel-spd" label="SPD" unit="px/s" />
+        <Readout id="tel-hdg" label="HDG" unit="°" />
         <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
           <span className="text-mute">WP</span>
           <span className="text-signal tabular">{wp}/{SECTIONS.length}</span>
         </span>
+        {robots.available && (
+          <button
+            type="button"
+            aria-pressed={robots.parked}
+            onClick={() => robotStore.setParked(!robots.parked)}
+            className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-body text-xs font-semibold uppercase tracking-wider text-mute hover:text-signal"
+          >
+            {robots.parked ? <PlaneTakeoff className="size-3.5" aria-hidden /> : <PlaneLanding className="size-3.5" aria-hidden />}
+            {robots.parked ? 'Fly drone' : 'Land drone'}
+          </button>
+        )}
       </div>
       <nav aria-label="Sections (compact)" className="overflow-x-auto border-t border-line md:hidden">
         <ul className="flex h-10 items-center gap-5 px-4">

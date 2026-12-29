@@ -8,7 +8,8 @@ const Skills = ({ active }: { active: boolean }) => {
   const s = skills[sel];
   return (
     <Section id="skills" wp={3} total={6} title="Skills" active={active}>
-      <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
+      <p className="-mt-8 mb-10 text-mute">Select a skill to see the tools and the projects that use it.</p>
+      <div className="grid gap-10 lg:grid-cols-[1fr_10rem_1.1fr] lg:gap-x-6">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 self-start" aria-label="Choose a skill">
           {skills.map((k, i) => (
             <li key={k.name}>
@@ -16,7 +17,10 @@ const Skills = ({ active }: { active: boolean }) => {
                 type="button"
                 aria-pressed={i === sel}
                 aria-controls="work-plate"
-                onClick={() => setSel(i)}
+                onClick={(e) => {
+                  setSel(i);
+                  window.dispatchEvent(new CustomEvent('skill-pick', { detail: { el: e.currentTarget } }));
+                }}
                 className={`flex h-24 w-full items-end border p-3 text-left font-display text-lg font-semibold uppercase leading-tight transition-colors ${
                   i === sel ? 'border-signal bg-signal text-ground' : 'border-line bg-panel hover:border-signal'
                 }`}
@@ -26,6 +30,7 @@ const Skills = ({ active }: { active: boolean }) => {
             </li>
           ))}
         </ul>
+        <div data-bay="arm" aria-hidden className="hidden lg:block" />
         <div id="work-plate" aria-live="polite" className="border border-line bg-panel p-6 md:p-8">
           <h3 className="font-display text-3xl font-semibold uppercase">{s.name}</h3>
           <h4 className="mt-6 text-sm font-semibold uppercase tracking-wider text-mute">Tools</h4>

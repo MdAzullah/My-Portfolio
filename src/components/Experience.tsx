@@ -5,10 +5,10 @@ import Ph from './Ph';
 /** Career timeline drawn as a PCB trace with a solder pad per entry. */
 const Experience = ({ active }: { active: boolean }) => (
   <Section id="experience" wp={4} total={6} title="Experience" active={active}>
-    <ol className="relative max-w-3xl border-l-2 border-line pl-10">
+    <ol data-bay="rover" className="relative max-w-3xl border-l-2 border-line pl-12">
       {experience.map((e) => (
-        <li key={e.title} className="relative pb-14 last:pb-0">
-          <span aria-hidden className="absolute -left-[3.05rem] top-1 grid size-5 place-items-center rounded-full border-2 border-signal bg-ground">
+        <li key={e.title} className="relative -ml-4 py-4 pl-4 pb-14 transition-colors duration-300 last:pb-4">
+          <span aria-hidden className="absolute -left-[2.75rem] top-5 grid size-5 place-items-center rounded-full border-2 border-signal bg-ground">
             <span className="size-1.5 rounded-full bg-signal" />
           </span>
           <p className="font-mono text-sm text-mute tabular">{e.dates ?? <Ph>Dates</Ph>}</p>
