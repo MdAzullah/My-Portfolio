@@ -44,5 +44,9 @@
   .lit h3 { color: #fff; }
   #work-plate > * { transition: opacity 0.25s; }
   #work-plate[data-receiving] > * { opacity: 0.15; }
+  #projects article {
+    transition: border-color 0.3s, opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+  }
+  #projects article.reveal-pending { opacity: 0; transform: translateY(28px); }
   .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
 }

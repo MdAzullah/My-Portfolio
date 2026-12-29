@@ -1,15 +1,16 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Github } from 'lucide-react';
 import { projects, type Project } from '../data/content';
 import ProjectArt from './ProjectArt';
 import Section from './Section';
 import Ph from './Ph';
+import { robotStore } from '../robots/store';
 
 const Card = ({ p, compact }: { p: Project; compact?: boolean }) => {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   return (
-    <article id={`project-${p.id}`} data-scan className="group flex flex-col border border-line bg-panel transition-colors duration-300 hover:border-signal/70 focus-within:border-signal/70">
+    <article id={`project-${p.id}`} data-scan className="group flex flex-col border border-line bg-panel hover:border-signal/70 focus-within:border-signal/70">
       <div className={`relative overflow-hidden border-b border-line bg-ground aspect-[5/2]`}>
         {p.media ? <img src={p.media} alt={p.title} loading="lazy" className="size-full object-cover" /> : <ProjectArt kind={p.art} />}
       </div>
@@ -62,8 +63,36 @@ const Card = ({ p, compact }: { p: Project; compact?: boolean }) => {
   );
 };
 
-const Projects = ({ active }: { active: boolean }) => (
+const Projects = ({ active }: { active: boolean }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  // Cards below the fold rise into place once, staggered per row. Cards already on screen are never hidden.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || robotStore.get().parked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cards = [...root.querySelectorAll<HTMLElement>('article')];
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.remove('reveal-pending');
+        io.unobserve(e.target);
+      }),
+      { rootMargin: '0px 0px -12% 0px' },
+    );
+    cards.forEach((c, i) => {
+      if (c.getBoundingClientRect().top < window.innerHeight) return;
+      c.style.setProperty('--d', `${(i % 3) * 120}ms`);
+      c.classList.add('reveal-pending');
+      io.observe(c);
+    });
+    return () => {
+      io.disconnect();
+      cards.forEach((c) => c.classList.remove('reveal-pending'));
+    };
+  }, []);
+  return (
   <Section id="projects" wp={5} total={6} title="Projects" active={active}>
+    <div data-bay="loiter" aria-hidden className="pointer-events-none absolute right-8 top-10 hidden h-44 w-[26rem] lg:block" />
+    <div ref={ref}>
     <div className="grid gap-5 lg:grid-cols-3">
       {projects.filter((p) => p.featured).map((p) => <Card key={p.id} p={p} />)}
     </div>
@@ -71,6 +100,8 @@ const Projects = ({ active }: { active: boolean }) => (
     <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
       {projects.filter((p) => !p.featured).map((p) => <Card key={p.id} p={p} compact />)}
     </div>
+    </div>
   </Section>
-);
+  );
+};
 export default Projects;

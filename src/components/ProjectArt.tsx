@@ -9,6 +9,7 @@ const INK = '#E9ECEA';
 const OR = '#FF6A13';
 const PANEL = '#1D2226';
 const HOVER_SPEED = 2.4;
+const FRAME_MS = 1000 / 24;
 
 /** Seconds of animation time. Runs only while visible; eases up on hover/focus; frozen when parked or reduced motion. */
 function useTicker(ref: React.RefObject<SVGSVGElement>) {
@@ -23,12 +24,17 @@ function useTicker(ref: React.RefObject<SVGSVGElement>) {
     let last = 0;
     let speed = 1;
     let target = 1;
+    let drawn = 0;
     const loop = (now: number) => {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
       speed += (target - speed) * (1 - Math.exp(-dt * 4));
       time.current += dt * speed;
-      setT(time.current);
+      // slow schematics read the same at 30 fps; halves the redraw cost next to the 3D layer
+      if (now - drawn >= FRAME_MS) {
+        drawn = now;
+        setT(time.current);
+      }
       raf = requestAnimationFrame(loop);
     };
     const io = new IntersectionObserver(([e]) => {
@@ -59,10 +65,18 @@ function useTicker(ref: React.RefObject<SVGSVGElement>) {
   return t;
 }
 
-const Frame = ({ children, svgRef }: { children: ReactNode; svgRef: React.RefObject<SVGSVGElement> }) => (
-  <svg ref={svgRef} viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" className="block size-full" aria-hidden>
-    {children}
-  </svg>
+/** Static parts (bg) sit in their own SVG that never changes; only the moving layer is repainted. */
+const Frame = ({ children, svgRef, bg }: { children: ReactNode; svgRef: React.RefObject<SVGSVGElement>; bg?: ReactNode }) => (
+  <div className="relative size-full">
+    {bg && (
+      <svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden>
+        {bg}
+      </svg>
+    )}
+    <svg ref={svgRef} viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full [will-change:transform]" aria-hidden>
+      {children}
+    </svg>
+  </div>
 );
 const Label = ({ x, y, children, color = MUTE, anchor = 'start' }: { x: number; y: number; children: ReactNode; color?: string; anchor?: 'start' | 'end' | 'middle' }) => (
   <text x={x} y={y} fill={color} fontFamily="IBM Plex Mono, monospace" fontSize="10" letterSpacing="0.06em" textAnchor={anchor}>
@@ -88,8 +102,17 @@ function Telemetry() {
   const slope = (alt(hx + 4) - alt(hx - 4)) / 8;
   const fx = 420 - ((t * 38) % 560);
   return (
-    <Frame svgRef={ref}>
-      <Grid />
+    <Frame
+      svgRef={ref}
+      bg={
+        <>
+          <Grid />
+          <Label x={10} y={20} color={OR}>ALT</Label>
+          <Label x={10} y={148}>BAT</Label>
+          <Label x={390} y={20} anchor="end">MAVLINK</Label>
+        </>
+      }
+    >
       <polyline points={pts(bat)} fill="none" stroke={MUTE} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.8" />
       <polyline points={pts(alt)} fill="none" stroke={OR} strokeWidth="2" strokeLinejoin="round" />
       {fx > -20 && fx < 420 && (
@@ -106,9 +129,6 @@ function Telemetry() {
         <rect x="-4" y="-3" width="8" height="6" fill={OR} />
       </g>
       <circle cx={hx} cy={hy} r="3" fill={OR} />
-      <Label x={10} y={20} color={OR}>ALT</Label>
-      <Label x={10} y={148}>BAT</Label>
-      <Label x={390} y={20} anchor="end">MAVLINK</Label>
     </Frame>
   );
 }
@@ -146,6 +166,7 @@ function LidarMap() {
   const lap = Math.floor(a / (Math.PI * 2));
   const lapStart = lap * Math.PI * 2;
   const samples = Math.floor((a - lapStart) / STEP);
+  const chunks: string[] = [];
   let hits = '';
   for (let k = 0; k <= samples; k++) {
     const key = lap * 1000 + k;
@@ -165,6 +186,10 @@ function LidarMap() {
       if (cache.current.size > 400) cache.current.delete(cache.current.keys().next().value!);
     }
     hits += s;
+    if ((k + 1) % 12 === 0) {
+      chunks.push(hits); // finished chunk: same string every frame, so React leaves its DOM alone
+      hits = '';
+    }
   }
   const p = robotAt(a);
   const heading = (Math.atan2(Math.cos(a) * 52, -Math.sin(a) * 150) * 180) / Math.PI;
@@ -176,16 +201,23 @@ function LidarMap() {
     return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${(p.x + dx * d).toFixed(1)} ${(p.y + dy * d).toFixed(1)}`;
   }).join('');
   return (
-    <Frame svgRef={ref}>
-      <ellipse cx="200" cy="80" rx="150" ry="52" fill="none" stroke={GRID} strokeWidth="1" strokeDasharray="3 5" />
+    <Frame
+      svgRef={ref}
+      bg={
+        <>
+          <ellipse cx="200" cy="80" rx="150" ry="52" fill="none" stroke={GRID} strokeWidth="1" strokeDasharray="3 5" />
+          <Label x={10} y={11}>SLAM · LIDAR</Label>
+        </>
+      }
+    >
       <path d={live} stroke={OR} strokeWidth="1" opacity="0.28" />
+      {chunks.map((d, i) => <path key={`${lap}-${i}`} d={d} fill={INK} opacity="0.75" />)}
       <path d={hits} fill={INK} opacity="0.75" />
       <g transform={`translate(${p.x} ${p.y}) rotate(${heading})`}>
         <rect x="-8" y="-6" width="16" height="12" rx="2" fill={PANEL} stroke={INK} strokeWidth="1.2" />
         <circle cx="0" cy="0" r="2.5" fill={OR} />
         <rect x="6" y="-4" width="3" height="8" fill={OR} />
       </g>
-      <Label x={10} y={11}>SLAM · LIDAR</Label>
     </Frame>
   );
 }
@@ -219,13 +251,20 @@ function SosMap() {
   const phone = { x: 352, y: 34 };
   const msg = clamp01((k - 0.25) / 0.45);
   return (
-    <Frame svgRef={ref}>
-      <g stroke={GRID} strokeWidth="9" strokeLinecap="square" fill="none">
-        <path d="M40 150V70H150V30H300M150 70H330M270 30V140M90 70V150M200 110H330M0 110H90" />
-      </g>
-      <g stroke={PANEL} strokeWidth="1" strokeDasharray="4 5" fill="none">
-        <path d="M40 150V70H150V30H300M150 70H330M270 30V140" />
-      </g>
+    <Frame
+      svgRef={ref}
+      bg={
+        <>
+          <g stroke={GRID} strokeWidth="9" strokeLinecap="square" fill="none">
+            <path d="M40 150V70H150V30H300M150 70H330M270 30V140M90 70V150M200 110H330M0 110H90" />
+          </g>
+          <g stroke={PANEL} strokeWidth="1" strokeDasharray="4 5" fill="none">
+            <path d="M40 150V70H150V30H300M150 70H330M270 30V140" />
+          </g>
+          <Label x={10} y={20}>GPS · GSM</Label>
+        </>
+      }
+    >
       <polyline points={trail} fill="none" stroke={OR} strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" />
       {sos && [0, 0.33, 0.66].map((o) => {
         const r = ((k * 2.2 + o) % 1) * 30;
@@ -243,7 +282,6 @@ function SosMap() {
         <rect width="18" height="30" rx="3" fill={PANEL} stroke={msg >= 1 ? OR : MUTE} strokeWidth="1.5" />
         <rect x="4" y="5" width="10" height="16" fill={msg >= 1 ? OR : GRID} opacity={msg >= 1 ? 0.9 : 1} />
       </g>
-      <Label x={10} y={20}>GPS · GSM</Label>
     </Frame>
   );
 }
@@ -261,12 +299,19 @@ function Pcb() {
   const t = useTicker(ref);
   const on = (i: number) => clamp01(Math.sin(t * 0.9 - i * 1.1) * 3);
   return (
-    <Frame svgRef={ref}>
-      <rect x="24" y="14" width="352" height="132" rx="6" fill="#16201B" stroke={GRID} strokeWidth="1.5" />
-      {[[36, 26], [364, 26], [36, 134], [364, 134]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4" fill="none" stroke={MUTE} strokeWidth="1.2" />)}
-      <rect x="62" y="50" width="66" height="60" rx="2" fill={PANEL} stroke={MUTE} strokeWidth="1.2" />
-      {Array.from({ length: 6 }, (_, i) => <line key={i} x1="56" y1={56 + i * 10} x2="62" y2={56 + i * 10} stroke={MUTE} />)}
-      <Label x={95} y={84} anchor="middle" color={INK}>ESP32</Label>
+    <Frame
+      svgRef={ref}
+      bg={
+        <>
+          <rect x="24" y="14" width="352" height="132" rx="6" fill="#16201B" stroke={GRID} strokeWidth="1.5" />
+          {[[36, 26], [364, 26], [36, 134], [364, 134]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4" fill="none" stroke={MUTE} strokeWidth="1.2" />)}
+          <rect x="62" y="50" width="66" height="60" rx="2" fill={PANEL} stroke={MUTE} strokeWidth="1.2" />
+          {Array.from({ length: 6 }, (_, i) => <line key={i} x1="56" y1={56 + i * 10} x2="62" y2={56 + i * 10} stroke={MUTE} />)}
+          <Label x={95} y={84} anchor="middle" color={INK}>ESP32</Label>
+          <Label x={50} y={138}>4-LAYER · KICAD</Label>
+        </>
+      }
+    >
       {TRACES.map((d, i) => (
         <g key={d}>
           <path d={d} fill="none" stroke="#5a5040" strokeWidth="2.5" />
@@ -277,7 +322,6 @@ function Pcb() {
           <Label x={289} y={[50, 90, 108, 128][i]} anchor="middle">{`K${i + 1}`}</Label>
         </g>
       ))}
-      <Label x={50} y={138}>4-LAYER · KICAD</Label>
     </Frame>
   );
 }
