@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { buildAntenna, buildArm, buildBlock, buildDog, buildDrone, buildPackage, buildPlane, buildRover, makeBeam, makeRing, makeShadow } from './models';
-import { robotStore } from './store';
+import { modestDevice, robotStore } from './store';
 
 // ---------- Drone tuning (PD controller, screen pixels) ----------
 const KP = 9; // spring gain (1/s²): higher = snappier
@@ -58,11 +58,12 @@ export default function RobotLayer() {
     const cornerPad = cornerRef.current!;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !modestDevice(), alpha: true, powerPreference: 'low-power' });
     } catch {
       return; // no WebGL: the page already works without robots
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    let dpr = Math.min(window.devicePixelRatio, modestDevice() ? 1.5 : 2);
+    renderer.setPixelRatio(dpr);
     renderer.setClearColor(0x000000, 0);
     renderer.autoClear = false;
     robotStore.setAvailable(true);
@@ -794,10 +795,34 @@ export default function RobotLayer() {
     // ---------- loop ----------
     let raf = 0;
     let last = performance.now();
+    // adaptive quality: if frames keep running long, lower resolution, then drop decorative effects
+    const fxMaterials = () =>
+      [droneShadow, dogShadow, armShadow, roverShadow, planeShadow, antShadow, dust, ...sweep.children].map((o) => (o as THREE.Mesh).material as THREE.Material);
+    let rendered = 0;
+    let slow = 0;
+    let lowFx = false;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min((now - last) / 1000, 1 / 30);
+      const raw = now - last;
+      const dt = Math.min(raw / 1000, 1 / 30);
       last = now;
+      if (!document.hidden && raw < 500) {
+        rendered++;
+        if (raw > 25) slow++;
+        if (rendered >= 90) {
+          if (slow > 45) {
+            if (dpr > 1) {
+              dpr = Math.max(1, dpr - 0.5);
+              renderer.setPixelRatio(dpr);
+              resize();
+            } else if (!lowFx) {
+              lowFx = true;
+              fxMaterials().forEach((m) => (m.visible = false));
+            }
+          }
+          rendered = slow = 0;
+        }
+      }
       const busy = [updateDrone(dt, now), updateDog(dt, now), updateArm(dt), updateRover(dt, now), updateSurvey(dt), updateAntenna(dt), updateFx(dt)].some(Boolean);
       scrollVel *= 0.9;
       if (!(busy || dirty || coarse)) return; // idle: skip GPU work

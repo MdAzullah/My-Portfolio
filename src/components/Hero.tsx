@@ -22,8 +22,8 @@ const Hero = () => (
       <span className="hidden md:block font-mono text-xs text-signal">WP1/6</span>
     </div>
     <div className="mx-auto grid w-full max-w-6xl items-center gap-12 md:grid-cols-[1.5fr_1fr]">
-      <div>
-        <h1 id="home-title" className="font-display text-[clamp(3.5rem,9vw,6rem)] font-bold uppercase leading-[0.9] tracking-tight">
+      <div className="min-w-0">
+        <h1 id="home-title" className="font-display text-[clamp(2.6rem,9vw,6rem)] font-bold uppercase leading-[0.9] tracking-tight [overflow-wrap:anywhere]">
           {profile.name}
         </h1>
         <p className="mt-5 font-display text-2xl md:text-3xl font-medium uppercase tracking-wide text-signal">
@@ -48,7 +48,7 @@ const Hero = () => (
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-mute">
           <li><a className="inline-flex items-center gap-2 hover:text-signal" href={profile.github} target="_blank" rel="noopener noreferrer"><Github className="size-4" aria-hidden />GitHub</a></li>
           <li><a className="inline-flex items-center gap-2 hover:text-signal" href={profile.linkedin} target="_blank" rel="noopener noreferrer"><Linkedin className="size-4" aria-hidden />LinkedIn</a></li>
-          <li><a className="inline-flex items-center gap-2 hover:text-signal" href={`mailto:${profile.email}`}><Mail className="size-4" aria-hidden />{profile.email}</a></li>
+          <li className="min-w-0"><a className="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-signal" href={`mailto:${profile.email}`}><Mail className="size-4 shrink-0" aria-hidden />{profile.email}</a></li>
         </ul>
         <div className="mt-10 border-t border-line pt-5">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-mute">Featured work</h2>

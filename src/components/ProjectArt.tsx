@@ -1,7 +1,7 @@
 // Animated schematic headers for the project cards. Pure SVG, so they work without WebGL.
 // Illustrations only: no numbers, nothing presented as real data.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { robotStore } from '../robots/store';
+import { modestDevice, robotStore } from '../robots/store';
 
 const GRID = '#2E363B';
 const MUTE = '#8E989C';
@@ -9,7 +9,7 @@ const INK = '#E9ECEA';
 const OR = '#FF6A13';
 const PANEL = '#1D2226';
 const HOVER_SPEED = 2.4;
-const FRAME_MS = 1000 / 24;
+const FRAME_MS = 1000 / (modestDevice() ? 15 : 24);
 
 /** Seconds of animation time. Runs only while visible; eases up on hover/focus; frozen when parked or reduced motion. */
 function useTicker(ref: React.RefObject<SVGSVGElement>) {

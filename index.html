@@ -7,7 +7,9 @@
     <title>Mohammed Azizullah | UAV Systems Engineer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- fonts load in the background (display=swap): text shows immediately in the fallback face on slow networks -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" /></noscript>
     <meta name="theme-color" content="#14171A" />
     <meta name="description" content="Mohammed Azizullah, UAV Systems Engineer Intern at Enord: ArduPilot firmware, ROS 2 simulation, RTK GPS navigation and flight-log analysis." />
     <meta property="og:title" content="Mohammed Azizullah | UAV Systems Engineer" />
@@ -17,7 +19,16 @@
     <meta name="twitter:image" content="https://github.com/MdAzullah.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Instant first screen for slow networks (2G): plain HTML, replaced when the app loads.
+         Keep name, role and links in sync with src/data/content.ts. -->
+    <div id="root">
+      <div style="min-height:100vh;background:#14171A;color:#E9ECEA;font-family:system-ui,sans-serif;padding:7rem 1rem 2rem 3rem;box-sizing:border-box">
+        <p style="margin:0;font:700 clamp(2.6rem,9vw,6rem)/0.9 'Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:-0.01em">Mohammed Azizullah</p>
+        <p style="margin:1.25rem 0 0;color:#FF6A13;font:500 1.5rem 'Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;text-transform:uppercase">UAV Systems Engineer Intern at Enord</p>
+        <p style="margin:1.5rem 0 0;max-width:48ch;line-height:1.6;color:rgba(233,236,234,0.85)">I build and test UAV systems end to end: ArduPilot firmware on custom flight controllers, ROS 2 simulation, RTK GPS navigation and flight-log analysis.</p>
+        <p style="margin:2rem 0 0;line-height:2;color:#8E989C"><a style="color:#E9ECEA" href="https://github.com/MdAzullah">GitHub</a> · <a style="color:#E9ECEA" href="https://www.linkedin.com/in/mohammed-azizullah">LinkedIn</a> · <a style="color:#E9ECEA;overflow-wrap:anywhere" href="mailto:mohammed.azizullah.eng@gmail.com">mohammed.azizullah.eng@gmail.com</a></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

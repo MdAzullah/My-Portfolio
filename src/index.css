@@ -11,6 +11,9 @@
   @media (min-width: 768px) {
     html { scroll-padding-top: 6.5rem; }
   }
+  /* big monitors: scale the whole rem-based layout instead of leaving it small in the middle */
+  @media (min-width: 1920px) { html { font-size: 112.5%; } }
+  @media (min-width: 2400px) { html { font-size: 125%; } }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
   }

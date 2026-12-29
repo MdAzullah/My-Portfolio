@@ -22,7 +22,7 @@ const Header = ({ active }: Props) => {
         Skip to content
       </a>
       <div className="flex h-14 items-center gap-6 px-4 md:px-10">
-        <a href="#home" className="font-display text-xl font-bold uppercase tracking-wide whitespace-nowrap">
+        <a href="#home" className="min-w-0 truncate font-display text-lg font-bold uppercase tracking-wide sm:text-xl">
           {profile.name}
         </a>
         <nav aria-label="Sections" className="ml-auto hidden md:block">
@@ -57,12 +57,23 @@ const Header = ({ active }: Props) => {
           <span className="text-mute">WP</span>
           <span className="text-signal tabular">{wp}/{SECTIONS.length}</span>
         </span>
+        {!robots.available && robots.skipped && (
+          <button
+            type="button"
+            onClick={() => robotStore.requestLoad()}
+            className="ml-auto flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-1 font-body text-xs font-semibold uppercase tracking-wider text-mute hover:text-signal"
+            title={`3D robots were not loaded because of: ${robots.skipped}`}
+          >
+            <PlaneTakeoff className="size-3.5" aria-hidden />
+            Load robots
+          </button>
+        )}
         {robots.available && (
           <button
             type="button"
             aria-pressed={robots.parked}
             onClick={() => robotStore.setParked(!robots.parked)}
-            className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-body text-xs font-semibold uppercase tracking-wider text-mute hover:text-signal"
+            className="ml-auto flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-1 font-body text-xs font-semibold uppercase tracking-wider text-mute hover:text-signal"
           >
             {robots.parked ? <PlaneTakeoff className="size-3.5" aria-hidden /> : <PlaneLanding className="size-3.5" aria-hidden />}
             {robots.parked ? 'Fly drone' : 'Land drone'}

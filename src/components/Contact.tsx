@@ -17,16 +17,20 @@ const Contact = ({ active }: { active: boolean }) => {
     setStatus('sending');
     window.dispatchEvent(new CustomEvent('message-transmit')); // antenna starts transmitting
     const subject = `Portfolio message from ${form.name}`;
+    const timeout = new AbortController();
+    const timer = window.setTimeout(() => timeout.abort(), 15000); // slow networks: fail clearly instead of hanging
     try {
       // Web3Forms when a key is configured; otherwise FormSubmit (no key: the first message sends a one-time activation email)
       const res = profile.formKey
         ? await fetch('https://api.web3forms.com/submit', {
             method: 'POST',
+            signal: timeout.signal,
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({ access_key: profile.formKey, subject, ...form }),
           })
         : await fetch(`https://formsubmit.co/ajax/${profile.email}`, {
             method: 'POST',
+            signal: timeout.signal,
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({ ...form, _subject: subject, _template: 'table', _captcha: 'false' }),
           });
@@ -37,6 +41,8 @@ const Contact = ({ active }: { active: boolean }) => {
       window.dispatchEvent(new CustomEvent('message-sent', { detail: { el: button } }));
     } catch {
       setStatus('error'); // the visitor's text stays in the form
+    } finally {
+      clearTimeout(timer);
     }
   };
 
