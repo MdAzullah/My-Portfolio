@@ -1,10 +1,10 @@
 import { motion } from 'framer-motion';
-import { ChevronDown, Download, Briefcase } from 'lucide-react';
+import { ChevronDown, Github, Briefcase } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
 const Hero = () => {
   const [text, setText] = useState('');
-  const fullText = 'ECE Student | Embedded Systems | IoT | AI/ML';
+  const fullText = 'ECE Student | Embedded Systems | Robotics | IoT';
 
   useEffect(() => {
     let index = 0;
@@ -51,7 +51,7 @@ const Hero = () => {
           transition={{ delay: 1, duration: 0.8 }}
           className="text-gray-400 text-lg md:text-xl mb-8 max-w-2xl mx-auto"
         >
-          Passionate about building innovative solutions in embedded systems, IoT, and artificial intelligence.
+          Building drone telemetry tools, autonomous robots, and embedded safety devices, from firmware to the browser.
         </motion.p>
 
         <motion.div
@@ -68,12 +68,13 @@ const Hero = () => {
             View Projects
           </button>
           <a
-            href="/resume.pdf"
-            download
+            href="https://github.com/MdAzullah"
+            target="_blank"
+            rel="noopener noreferrer"
             className="group px-8 py-4 bg-gray-800 border-2 border-cyan-500 rounded-lg font-semibold flex items-center gap-2 hover:bg-cyan-500/10 hover:shadow-lg hover:shadow-cyan-500/30 transition-all duration-300 hover:scale-105"
           >
-            <Download className="w-5 h-5" />
-            Download Resume
+            <Github className="w-5 h-5" />
+            GitHub Profile
           </a>
         </motion.div>
 

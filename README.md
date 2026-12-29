@@ -121,7 +121,7 @@ Create new components in `src/components/` and import them in `App.tsx`
 
 ## Performance Optimizations
 
-- Lazy loading for images
+- Lazy loading for project images
 - Optimized animations with Framer Motion
 - Efficient rendering with React hooks
 - Minimal bundle size with Vite

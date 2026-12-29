@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Github, ExternalLink } from 'lucide-react';
+import { Github } from 'lucide-react';
 import { useState } from 'react';
 import projectsData from '../data/projects.json';
 
@@ -15,7 +15,7 @@ interface Project {
 
 const Projects = () => {
   const [filter, setFilter] = useState('All');
-  const categories = ['All', 'C++', 'IoT', 'Python'];
+  const categories = ['All', ...new Set(projectsData.map((p) => p.category))];
 
   const filteredProjects = filter === 'All'
     ? projectsData
@@ -36,7 +36,7 @@ const Projects = () => {
           </h2>
           <div className="w-24 h-1 bg-gradient-to-r from-cyan-500 to-green-500 mx-auto mb-8"></div>
           <p className="text-gray-400 text-lg max-w-2xl mx-auto mb-8">
-            Explore my portfolio of projects spanning embedded systems, IoT, and software development
+            Projects from my GitHub spanning robotics, drones, embedded systems, IoT, and C++
           </p>
 
           <div className="flex flex-wrap gap-3 justify-center">
@@ -70,6 +70,7 @@ const Projects = () => {
                 <img
                   src={project.image}
                   alt={project.title}
+                  loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/50 to-transparent"></div>
@@ -92,26 +93,15 @@ const Projects = () => {
                   ))}
                 </div>
 
-                <div className="flex gap-3">
-                  <a
-                    href={project.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gray-800 hover:bg-cyan-500/20 border border-gray-700 hover:border-cyan-500/50 rounded-lg transition-all duration-300 group/btn"
-                  >
-                    <Github className="w-4 h-4 group-hover/btn:text-cyan-400" />
-                    <span className="text-sm group-hover/btn:text-cyan-400">Code</span>
-                  </a>
-                  <a
-                    href={project.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:shadow-lg hover:shadow-cyan-500/50 rounded-lg transition-all duration-300"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span className="text-sm">View</span>
-                  </a>
-                </div>
+                <a
+                  href={project.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:shadow-lg hover:shadow-cyan-500/50 rounded-lg transition-all duration-300"
+                >
+                  <Github className="w-4 h-4" />
+                  <span className="text-sm">View on GitHub</span>
+                </a>
               </div>
 
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-cyan-500/20 to-transparent rounded-bl-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>

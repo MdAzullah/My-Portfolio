@@ -1,47 +1,47 @@
 [
   {
     "id": 1,
-    "title": "File Search Tool",
-    "description": "A high-performance file search utility built with C++ that efficiently searches through directories and files using advanced algorithms.",
-    "tech": ["C++", "File Systems", "Algorithms"],
-    "category": "C++",
-    "github": "https://github.com/MdAzullah/multi-thread-file-search",
-    "image": "https://images.pexels.com/photos/577585/pexels-photo-577585.jpeg?auto=compress&cs=tinysrgb&w=800"
+    "title": "AeroVane",
+    "description": "Local-first drone flight operations suite for ArduPilot/PX4: live MAVLink telemetry at 60 FPS, 500 MB+ DataFlash log analysis in a Web Worker, a UDP/TCP/WebSocket bridge, and 13 fault detectors including embedded ML models.",
+    "tech": ["TypeScript", "SolidJS", "MAVLink", "Node.js", "ML"],
+    "category": "Drones & Web",
+    "github": "https://github.com/MdAzullah/AeroVane",
+    "image": "https://opengraph.githubassets.com/1/MdAzullah/AeroVane"
   },
   {
     "id": 2,
-    "title": "Bank Management System",
-    "description": "A comprehensive banking application with user authentication, transaction management, and account operations built with C++.",
-    "tech": ["C++", "OOP", "File Handling"],
-    "category": "C++",
-    "github": "https://github.com/MdAzullah/Bank-management-system",
-    "image": "https://images.pexels.com/photos/259209/pexels-photo-259209.jpeg?auto=compress&cs=tinysrgb&w=800"
+    "title": "Autonomous Indoor AMR",
+    "description": "ROS 2 Humble + Gazebo Fortress skid-steer robot that explores an indoor room with LiDAR obstacle avoidance while SLAM Toolbox builds the map, visualised in RViz2 with odometry, TF and an RGB camera.",
+    "tech": ["ROS 2", "Python", "Gazebo", "SLAM", "LiDAR"],
+    "category": "Robotics",
+    "github": "https://github.com/MdAzullah/Autonomous-Indoor-AMR",
+    "image": "https://opengraph.githubassets.com/1/MdAzullah/Autonomous-Indoor-AMR"
   },
   {
     "id": 3,
-    "title": "IoT Smart Home System",
-    "description": "An IoT-based home automation system with ESP32, integrating sensors and actuators for remote monitoring and control.",
-    "tech": ["IoT", "ESP32", "Python", "MQTT"],
-    "category": "IoT",
-    "github": "https://github.com/azizullah",
-    "image": "https://images.pexels.com/photos/1457842/pexels-photo-1457842.jpeg?auto=compress&cs=tinysrgb&w=800"
+    "title": "Guardian Beacon – Safety Tracker",
+    "description": "ESP32 + A9G (GPS/GSM) child-safety tracker reporting location and device health to Firebase, with a web dashboard and an SOS button that triggers a website alert, SMS with location, and a phone call.",
+    "tech": ["C", "ESP-IDF", "ESP32", "GSM/GPS", "Firebase"],
+    "category": "Embedded & IoT",
+    "github": "https://github.com/MdAzullah/Safty-device",
+    "image": "https://opengraph.githubassets.com/1/MdAzullah/Safty-device"
   },
   {
     "id": 4,
-    "title": "Machine Learning Predictor",
-    "description": "A machine learning model for predictive analysis using Python, scikit-learn, and TensorFlow.",
-    "tech": ["Python", "ML", "TensorFlow"],
-    "category": "Python",
-    "github": "https://github.com/azizullah",
-    "image": "https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=800"
+    "title": "Multi-threaded File Search",
+    "description": "C++17 tool that searches keywords across directories recursively, comparing single- vs multi-threaded performance with mutex-protected results and chrono timing.",
+    "tech": ["C++17", "Multithreading", "Filesystem"],
+    "category": "C++",
+    "github": "https://github.com/MdAzullah/multi-thread-file-search",
+    "image": "https://opengraph.githubassets.com/1/MdAzullah/multi-thread-file-search"
   },
   {
     "id": 5,
-    "title": "PCB Design for Sensor Module",
-    "description": "Custom PCB design for a multi-sensor module with power management and signal conditioning circuits.",
-    "tech": ["PCB Design", "KiCad", "Electronics"],
-    "category": "IoT",
-    "github": "https://github.com/azizullah",
-    "image": "https://images.pexels.com/photos/442152/pexels-photo-442152.jpeg?auto=compress&cs=tinysrgb&w=800"
+    "title": "Bank Management System",
+    "description": "Console banking application in C++ with account creation, password login, deposits, withdrawals, transaction history, and file-based persistence.",
+    "tech": ["C++", "OOP", "File Handling", "STL"],
+    "category": "C++",
+    "github": "https://github.com/MdAzullah/Bank-management-system",
+    "image": "https://opengraph.githubassets.com/1/MdAzullah/Bank-management-system"
   }
 ]
