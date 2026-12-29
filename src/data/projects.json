@@ -2,46 +2,88 @@
   {
     "id": 1,
     "title": "AeroVane",
-    "description": "Local-first drone flight operations suite for ArduPilot/PX4: live MAVLink telemetry at 60 FPS, 500 MB+ DataFlash log analysis in a Web Worker, a UDP/TCP/WebSocket bridge, and 13 fault detectors including embedded ML models.",
-    "tech": ["TypeScript", "SolidJS", "MAVLink", "Node.js", "ML"],
-    "category": "Drones & Web",
+    "problem": "Drone logs usually go to third-party clouds, browser tabs freeze on large logs, and ground-control software is a heavy install.",
+    "built": "A local-first flight operations suite for ArduPilot/PX4: a live MAVLink telemetry viewer plotting at 60 FPS, a log analyzer that parses 500 MB+ DataFlash logs off the main thread, a UDP/TCP/WebSocket bridge, and 13 fault detectors (11 rule-based, 2 embedded ML models).",
+    "result": null,
+    "tech": [
+      "TypeScript",
+      "SolidJS",
+      "MAVLink",
+      "Node.js",
+      "Web Workers"
+    ],
+    "category": "Drones",
     "github": "https://github.com/MdAzullah/AeroVane",
-    "image": "https://opengraph.githubassets.com/1/MdAzullah/AeroVane"
+    "featured": true,
+    "media": null
   },
   {
     "id": 2,
     "title": "Autonomous Indoor AMR",
-    "description": "ROS 2 Humble + Gazebo Fortress skid-steer robot that explores an indoor room with LiDAR obstacle avoidance while SLAM Toolbox builds the map, visualised in RViz2 with odometry, TF and an RGB camera.",
-    "tech": ["ROS 2", "Python", "Gazebo", "SLAM", "LiDAR"],
+    "problem": "Showing how a mobile robot explores and maps an unknown room, with every part of the ROS 2 system visible and explainable.",
+    "built": "A ROS 2 Humble and Gazebo Fortress skid-steer robot that explores an indoor room with LiDAR obstacle avoidance while SLAM Toolbox builds the map, with odometry, TF and an RGB camera in RViz2, launched by one command.",
+    "result": null,
+    "tech": [
+      "ROS 2",
+      "Python",
+      "Gazebo",
+      "SLAM Toolbox",
+      "LiDAR"
+    ],
     "category": "Robotics",
     "github": "https://github.com/MdAzullah/Autonomous-Indoor-AMR",
-    "image": "https://opengraph.githubassets.com/1/MdAzullah/Autonomous-Indoor-AMR"
+    "featured": true,
+    "media": null
   },
   {
     "id": 3,
-    "title": "Guardian Beacon – Safety Tracker",
-    "description": "ESP32 + A9G (GPS/GSM) child-safety tracker reporting location and device health to Firebase, with a web dashboard and an SOS button that triggers a website alert, SMS with location, and a phone call.",
-    "tech": ["C", "ESP-IDF", "ESP32", "GSM/GPS", "Firebase"],
-    "category": "Embedded & IoT",
+    "title": "Guardian Beacon",
+    "problem": "Guardians need to know where a child is and get an alert immediately in an emergency.",
+    "built": "An ESP32 + A9G (GPS/2G GSM) tracker that reports location and device health to Firebase every 5 s, with a web dashboard. A long press on SOS sends a website alert, an SMS with the location, and a phone call. Self-healing firmware recovers the modem and Wi-Fi.",
+    "result": null,
+    "tech": [
+      "Embedded C",
+      "ESP-IDF",
+      "ESP32",
+      "GPS/GSM",
+      "Firebase"
+    ],
+    "category": "Embedded",
     "github": "https://github.com/MdAzullah/Safty-device",
-    "image": "https://opengraph.githubassets.com/1/MdAzullah/Safty-device"
+    "featured": true,
+    "media": null
   },
   {
     "id": 4,
     "title": "Multi-threaded File Search",
-    "description": "C++17 tool that searches keywords across directories recursively, comparing single- vs multi-threaded performance with mutex-protected results and chrono timing.",
-    "tech": ["C++17", "Multithreading", "Filesystem"],
+    "problem": "Searching keywords across many files one at a time is slow.",
+    "built": "A C++17 tool that walks directories recursively and searches with multiple threads, using a mutex for thread-safe results and chrono to compare single- and multi-threaded run times.",
+    "result": null,
+    "tech": [
+      "C++17",
+      "Multithreading",
+      "std::filesystem"
+    ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/multi-thread-file-search",
-    "image": "https://opengraph.githubassets.com/1/MdAzullah/multi-thread-file-search"
+    "featured": false,
+    "media": null
   },
   {
     "id": 5,
     "title": "Bank Management System",
-    "description": "Console banking application in C++ with account creation, password login, deposits, withdrawals, transaction history, and file-based persistence.",
-    "tech": ["C++", "OOP", "File Handling", "STL"],
+    "problem": "Practising object-oriented design and data persistence on a familiar domain.",
+    "built": "A console banking app in C++ with account creation, password login, deposits, withdrawals, transaction history and file-based storage.",
+    "result": null,
+    "tech": [
+      "C++",
+      "OOP",
+      "File handling",
+      "STL"
+    ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/Bank-management-system",
-    "image": "https://opengraph.githubassets.com/1/MdAzullah/Bank-management-system"
+    "featured": false,
+    "media": null
   }
 ]

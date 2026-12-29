@@ -1,102 +1,59 @@
-import { motion } from 'framer-motion';
-import { ChevronDown, Github, Briefcase } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { ArrowDown, Download, Github, Linkedin, Mail } from 'lucide-react';
+import { profile } from '../data/content';
+import Ph from './Ph';
 
-const Hero = () => {
-  const [text, setText] = useState('');
-  const fullText = 'ECE Student | Embedded Systems | Robotics | IoT';
+/** Helipad the quadcopter lifts off from (stage 2). */
+const Pad = () => (
+  <svg viewBox="0 0 200 200" className="w-full max-w-[22rem]" role="img" aria-label="Drone landing pad">
+    <rect x="10" y="10" width="180" height="180" fill="#1D2226" stroke="#2E363B" strokeWidth="2" />
+    {[[10, 10], [190, 10], [10, 190], [190, 190]].map(([x, y]) => (
+      <path key={`${x}${y}`} d={`M${x} ${y + (y < 100 ? 18 : -18)}V${y}H${x + (x < 100 ? 18 : -18)}`} fill="none" stroke="#FF6A13" strokeWidth="4" />
+    ))}
+    <circle cx="100" cy="100" r="62" fill="none" stroke="#FF6A13" strokeWidth="5" />
+    <circle cx="100" cy="100" r="72" fill="none" stroke="#2E363B" strokeWidth="2" strokeDasharray="6 8" />
+    <path d="M78 66v68M122 66v68M78 100h44" stroke="#E9ECEA" strokeWidth="10" />
+  </svg>
+);
 
-  useEffect(() => {
-    let index = 0;
-    const interval = setInterval(() => {
-      if (index <= fullText.length) {
-        setText(fullText.slice(0, index));
-        index++;
-      } else {
-        clearInterval(interval);
-      }
-    }, 50);
-    return () => clearInterval(interval);
-  }, []);
-
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  return (
-    <section className="relative min-h-screen flex items-center justify-center px-4 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-cyan-500/10 via-transparent to-green-500/10"></div>
-
-      <div className="relative z-10 max-w-5xl mx-auto text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="mb-6"
-        >
-          <h1 className="text-6xl md:text-8xl font-bold mb-4 bg-gradient-to-r from-cyan-400 via-blue-500 to-green-400 text-transparent bg-clip-text">
-            MD Azizullah
-          </h1>
-          <div className="h-12 flex items-center justify-center">
-            <p className="text-xl md:text-2xl text-cyan-300 font-mono">
-              {text}
-              <span className="animate-pulse">|</span>
-            </p>
-          </div>
-        </motion.div>
-
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 0.8 }}
-          className="text-gray-400 text-lg md:text-xl mb-8 max-w-2xl mx-auto"
-        >
-          Building drone telemetry tools, autonomous robots, and embedded safety devices, from firmware to the browser.
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.5, duration: 0.8 }}
-          className="flex flex-wrap gap-4 justify-center"
-        >
-          <button
-            onClick={() => scrollToSection('projects')}
-            className="group px-8 py-4 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-lg font-semibold flex items-center gap-2 hover:shadow-lg hover:shadow-cyan-500/50 transition-all duration-300 hover:scale-105"
-          >
-            <Briefcase className="w-5 h-5" />
-            View Projects
-          </button>
-          <a
-            href="https://github.com/MdAzullah"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group px-8 py-4 bg-gray-800 border-2 border-cyan-500 rounded-lg font-semibold flex items-center gap-2 hover:bg-cyan-500/10 hover:shadow-lg hover:shadow-cyan-500/30 transition-all duration-300 hover:scale-105"
-          >
-            <Github className="w-5 h-5" />
-            GitHub Profile
+const Hero = () => (
+  <section id="home" aria-labelledby="home-title" className="relative flex min-h-[100svh] items-center pl-12 pr-4 pt-36 md:pt-28 pb-16 md:pl-32 md:pr-12">
+    <div aria-hidden className="absolute left-5 md:left-10 top-[9.5rem] md:top-[7rem] -translate-x-1/2 md:translate-x-[-7px] flex items-center gap-3">
+      <span className="block size-3.5 rotate-45 border-2 border-signal bg-signal" />
+      <span className="hidden md:block font-mono text-xs text-signal">WP1/6</span>
+    </div>
+    <div className="mx-auto grid w-full max-w-6xl items-center gap-12 md:grid-cols-[1.5fr_1fr]">
+      <div>
+        <h1 id="home-title" className="font-display text-[clamp(3.5rem,9vw,6rem)] font-bold uppercase leading-[0.9] tracking-tight">
+          {profile.name}
+        </h1>
+        <p className="mt-5 font-display text-2xl md:text-3xl font-medium uppercase tracking-wide text-signal">
+          {profile.role}
+          <span className="text-mute"> at </span>
+          {profile.company ?? <Ph>Company</Ph>}
+        </p>
+        <p className="mt-6 max-w-[40ch] text-lg md:text-xl text-ink/85 leading-relaxed">{profile.intro}</p>
+        <div className="mt-9 flex flex-wrap gap-3">
+          <a href="#projects" className="btn-primary">
+            View projects <ArrowDown className="size-5" aria-hidden />
           </a>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 2, duration: 1 }}
-          className="absolute bottom-10 left-1/2 transform -translate-x-1/2"
-        >
-          <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            <ChevronDown className="w-8 h-8 text-cyan-400" />
-          </motion.div>
-        </motion.div>
+          {profile.cvUrl ? (
+            <a href={profile.cvUrl} download className="btn-secondary">
+              <Download className="size-5" aria-hidden /> Download CV
+            </a>
+          ) : (
+            <span className="btn border border-dashed border-signal/60 text-signal/90">Download CV [add CV PDF]</span>
+          )}
+        </div>
+        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-mute">
+          <li><a className="inline-flex items-center gap-2 hover:text-signal" href={profile.github} target="_blank" rel="noopener noreferrer"><Github className="size-4" aria-hidden />GitHub</a></li>
+          <li><a className="inline-flex items-center gap-2 hover:text-signal" href={profile.linkedin} target="_blank" rel="noopener noreferrer"><Linkedin className="size-4" aria-hidden />LinkedIn</a></li>
+          <li><a className="inline-flex items-center gap-2 hover:text-signal" href={`mailto:${profile.email}`}><Mail className="size-4" aria-hidden />{profile.email}</a></li>
+        </ul>
       </div>
-
-      <div className="absolute top-10 left-10 w-64 h-64 bg-cyan-500/20 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-10 right-10 w-96 h-96 bg-green-500/20 rounded-full blur-3xl"></div>
-    </section>
-  );
-};
-
+      <div className="hidden md:flex justify-center" id="drone-pad">
+        <Pad />
+      </div>
+    </div>
+  </section>
+);
 export default Hero;

@@ -1,116 +1,43 @@
-import { motion } from 'framer-motion';
 import { Github } from 'lucide-react';
-import { useState } from 'react';
-import projectsData from '../data/projects.json';
+import { projects, type Project } from '../data/content';
+import Section from './Section';
+import Ph from './Ph';
 
-interface Project {
-  id: number;
-  title: string;
-  description: string;
-  tech: string[];
-  category: string;
-  github: string;
-  image: string;
-}
+const Card = ({ p }: { p: Project }) => (
+  <article className="flex flex-col border border-line bg-panel transition-colors hover:border-signal">
+    {p.featured && (p.media ? (
+      <img src={p.media} alt={`${p.title}`} loading="lazy" className="aspect-[16/9] w-full border-b border-line object-cover" />
+    ) : (
+      <div className="m-3 mb-0 flex aspect-[16/9] items-center justify-center border border-dashed border-signal/60 text-signal/90">[photo or video of {p.title}]</div>
+    ))}
+    <div className="flex flex-1 flex-col p-6">
+      <p className="text-sm font-semibold uppercase tracking-wider text-mute">{p.category}</p>
+      <h3 className="mt-1 font-display text-3xl font-semibold uppercase leading-tight">{p.title}</h3>
+      <dl className="mt-4 space-y-3 text-[0.95rem] leading-relaxed">
+        <div><dt className="font-semibold text-ink">Problem</dt><dd className="text-ink/75">{p.problem}</dd></div>
+        <div><dt className="font-semibold text-ink">What I built</dt><dd className="text-ink/75">{p.built}</dd></div>
+        <div><dt className="font-semibold text-ink">Result</dt><dd className="text-ink/75">{p.result ?? <Ph>result, e.g. what it achieved or who used it</Ph>}</dd></div>
+      </dl>
+      <ul className="mt-5 flex flex-wrap gap-2" aria-label="Technologies">
+        {p.tech.map((t) => <li key={t} className="border border-line px-2 py-0.5 text-sm text-mute">{t}</li>)}
+      </ul>
+      <a href={p.github} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-6 self-start !py-2">
+        <Github className="size-4" aria-hidden /> Code on GitHub
+        <span className="sr-only"> for {p.title}</span>
+      </a>
+    </div>
+  </article>
+);
 
-const Projects = () => {
-  const [filter, setFilter] = useState('All');
-  const categories = ['All', ...new Set(projectsData.map((p) => p.category))];
-
-  const filteredProjects = filter === 'All'
-    ? projectsData
-    : projectsData.filter((project: Project) => project.category === filter);
-
-  return (
-    <section id="projects" className="relative py-20 px-4">
-      <div className="max-w-7xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-16"
-        >
-          <h2 className="text-5xl font-bold mb-4 bg-gradient-to-r from-cyan-400 to-green-400 text-transparent bg-clip-text">
-            Projects
-          </h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-cyan-500 to-green-500 mx-auto mb-8"></div>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto mb-8">
-            Projects from my GitHub spanning robotics, drones, embedded systems, IoT, and C++
-          </p>
-
-          <div className="flex flex-wrap gap-3 justify-center">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setFilter(category)}
-                className={`px-6 py-2 rounded-full font-semibold transition-all duration-300 ${
-                  filter === category
-                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 shadow-lg shadow-cyan-500/50'
-                    : 'bg-gray-800 hover:bg-gray-700 border border-gray-700'
-                }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-        </motion.div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredProjects.map((project: Project, index: number) => (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.1 }}
-              className="group relative bg-gray-900 rounded-xl overflow-hidden border border-gray-800 hover:border-cyan-500/50 transition-all duration-300"
-            >
-              <div className="relative h-48 overflow-hidden">
-                <img
-                  src={project.image}
-                  alt={project.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/50 to-transparent"></div>
-              </div>
-
-              <div className="p-6">
-                <h3 className="text-xl font-bold mb-2 text-white group-hover:text-cyan-400 transition-colors">
-                  {project.title}
-                </h3>
-                <p className="text-gray-400 text-sm mb-4 line-clamp-3">{project.description}</p>
-
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {project.tech.map((tech) => (
-                    <span
-                      key={tech}
-                      className="px-3 py-1 bg-cyan-500/10 text-cyan-400 text-xs rounded-full border border-cyan-500/20"
-                    >
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-
-                <a
-                  href={project.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:shadow-lg hover:shadow-cyan-500/50 rounded-lg transition-all duration-300"
-                >
-                  <Github className="w-4 h-4" />
-                  <span className="text-sm">View on GitHub</span>
-                </a>
-              </div>
-
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-cyan-500/20 to-transparent rounded-bl-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
+const Projects = ({ active }: { active: boolean }) => (
+  <Section id="projects" wp={5} total={6} title="Projects" active={active}>
+    {/* Each strip is one survey pass (stage 3). */}
+    <div data-strip className="grid gap-5 lg:grid-cols-3">
+      {projects.filter((p) => p.featured).map((p) => <Card key={p.id} p={p} />)}
+    </div>
+    <div data-strip className="mt-5 grid gap-5 md:grid-cols-2">
+      {projects.filter((p) => !p.featured).map((p) => <Card key={p.id} p={p} />)}
+    </div>
+  </Section>
+);
 export default Projects;

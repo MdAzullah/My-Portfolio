@@ -1,177 +1,72 @@
-import { motion } from 'framer-motion';
-import { Mail, Github, Linkedin, Send } from 'lucide-react';
 import { useState } from 'react';
+import { Github, Linkedin, Mail, Send } from 'lucide-react';
+import { profile } from '../data/content';
+import Section from './Section';
 
-const Contact = () => {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    message: '',
-  });
+const Contact = ({ active }: { active: boolean }) => {
+  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [opened, setOpened] = useState(false);
+  const change = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    // shortcut: opens the visitor's mail app (no backend); use Formspree/Web3Forms if you want in-page sending
-    const subject = encodeURIComponent(`Portfolio message from ${formData.name}`);
-    const body = encodeURIComponent(`${formData.message}\n\nFrom: ${formData.name} <${formData.email}>`);
-    window.location.href = `mailto:md.azizullah.engineer@gmail.com?subject=${subject}&body=${body}`;
+    // shortcut: mailto cannot report success/failure; stage 3 needs a form service for "Message sent"
+    const subject = encodeURIComponent(`Portfolio message from ${form.name}`);
+    const body = encodeURIComponent(`${form.message}\n\nFrom: ${form.name} <${form.email}>`);
+    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
+    setOpened(true); // keep the text so nothing is lost if the mail app didn't open
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const socialLinks = [
-    {
-      name: 'GitHub',
-      icon: Github,
-      url: 'https://github.com/MdAzullah',
-      color: 'hover:text-gray-300',
-    },
-    {
-      name: 'LinkedIn',
-      icon: Linkedin,
-      url: 'https://linkedin.com/in/mohammed-azizullah',
-      color: 'hover:text-blue-400',
-    },
-    {
-      name: 'Email',
-      icon: Mail,
-      url: 'mailto:md.azizullah.engineer@gmail.com',
-      color: 'hover:text-cyan-400',
-    },
+  const links = [
+    { label: 'Email', value: profile.email, href: `mailto:${profile.email}`, Icon: Mail },
+    { label: 'LinkedIn', value: 'mohammed-azizullah', href: profile.linkedin, Icon: Linkedin },
+    { label: 'GitHub', value: 'MdAzullah', href: profile.github, Icon: Github },
   ];
 
   return (
-    <section id="contact" className="relative py-20 px-4">
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-16"
-        >
-          <h2 className="text-5xl font-bold mb-4 bg-gradient-to-r from-cyan-400 to-green-400 text-transparent bg-clip-text">
-            Get In Touch
-          </h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-cyan-500 to-green-500 mx-auto mb-8"></div>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-            I'm always open to discussing new projects, creative ideas, or opportunities to be part of your vision.
+    <Section id="contact" wp={6} total={6} title="Contact" active={active}>
+      <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
+        <form onSubmit={submit} className="space-y-5 border border-line bg-panel p-6 md:p-8">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-mute">Name</span>
+              <input className="field" name="name" autoComplete="name" required value={form.name} onChange={change} />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-mute">Email</span>
+              <input className="field" type="email" name="email" autoComplete="email" required value={form.email} onChange={change} />
+            </label>
+          </div>
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-mute">Message</span>
+            <textarea className="field resize-y" name="message" rows={6} required value={form.message} onChange={change} />
+          </label>
+          <button type="submit" className="btn-primary w-full sm:w-auto">
+            <Send className="size-5" aria-hidden /> Send message
+          </button>
+          <p role="status" className="text-sm text-mute">
+            {opened && `Your email app should now open with the message. If it didn't, email me directly at ${profile.email}.`}
           </p>
-        </motion.div>
-
-        <div className="grid md:grid-cols-2 gap-12">
-          <motion.div
-            initial={{ opacity: 0, x: -50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <h3 className="text-2xl font-bold mb-6 text-white">Send me a message</h3>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label htmlFor="name" className="block text-gray-400 mb-2 text-sm">
-                  Your Name
-                </label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-lg focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all text-white"
-                  placeholder="John Doe"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="email" className="block text-gray-400 mb-2 text-sm">
-                  Your Email
-                </label>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                  className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-lg focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all text-white"
-                  placeholder="john@example.com"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="message" className="block text-gray-400 mb-2 text-sm">
-                  Your Message
-                </label>
-                <textarea
-                  id="message"
-                  name="message"
-                  value={formData.message}
-                  onChange={handleChange}
-                  required
-                  rows={6}
-                  className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-lg focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all text-white resize-none"
-                  placeholder="Tell me about your project..."
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full px-6 py-4 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-lg font-semibold flex items-center justify-center gap-2 hover:shadow-lg hover:shadow-cyan-500/50 transition-all duration-300 hover:scale-105"
-              >
-                <Send className="w-5 h-5" />
-                Send Message
-              </button>
-            </form>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="flex flex-col justify-center"
-          >
-            <h3 className="text-2xl font-bold mb-6 text-white">Connect with me</h3>
-            <p className="text-gray-400 mb-8 leading-relaxed">
-              Feel free to reach out through any of these platforms. I'm always excited to connect with
-              fellow developers, potential collaborators, and anyone interested in technology.
-            </p>
-
-            <div className="space-y-4">
-              {socialLinks.map((link, index) => (
-                <motion.a
-                  key={link.name}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  initial={{ opacity: 0, x: 20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
-                  className={`flex items-center gap-4 p-4 bg-gray-900 border border-gray-700 rounded-lg hover:border-cyan-500/50 transition-all duration-300 group ${link.color}`}
-                >
-                  <div className="p-3 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 rounded-lg group-hover:from-cyan-500 group-hover:to-blue-600 transition-all">
-                    <link.icon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-white">{link.name}</p>
-                    <p className="text-sm text-gray-500">Connect on {link.name}</p>
-                  </div>
-                </motion.a>
-              ))}
-            </div>
-          </motion.div>
+        </form>
+        <div>
+          <p className="max-w-[45ch] text-lg leading-relaxed text-ink/85">
+            Open to robotics, UAV and embedded roles, and to project work. The fastest way to reach me is email.
+          </p>
+          <ul className="mt-8 divide-y divide-line border-y border-line">
+            {links.map(({ label, value, href, Icon }) => (
+              <li key={label}>
+                <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="group flex items-center gap-4 py-4 hover:text-signal">
+                  <Icon className="size-5 text-mute group-hover:text-signal" aria-hidden />
+                  <span className="w-24 font-display text-lg font-semibold uppercase">{label}</span>
+                  <span className="truncate text-ink/75 group-hover:text-signal">{value}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
-    </section>
+    </Section>
   );
 };
-
 export default Contact;

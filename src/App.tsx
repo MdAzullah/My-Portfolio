@@ -1,25 +1,37 @@
-import ParticleBackground from './components/ParticleBackground';
+import Header from './components/Header';
+import FlightPath from './components/FlightPath';
 import Hero from './components/Hero';
 import About from './components/About';
+import Skills from './components/Skills';
+import Experience from './components/Experience';
 import Projects from './components/Projects';
-import Resume from './components/Resume';
 import Contact from './components/Contact';
-import Footer from './components/Footer';
+import { profile, SECTIONS } from './data/content';
+import { useActiveSection } from './hooks/useActiveSection';
+
+const IDS = SECTIONS.map((s) => s.id);
 
 function App() {
+  const active = useActiveSection(IDS);
   return (
-    <div className="relative min-h-screen bg-black text-white overflow-x-hidden">
-      <ParticleBackground />
-
-      <div className="relative z-10">
+    <>
+      <Header active={active} />
+      <main id="main" className="relative">
+        <FlightPath />
         <Hero />
-        <About />
-        <Projects />
-        <Resume />
-        <Contact />
-        <Footer />
-      </div>
-    </div>
+        <About active={active === 'about'} />
+        <Skills active={active === 'skills'} />
+        <Experience active={active === 'experience'} />
+        <Projects active={active === 'projects'} />
+        <Contact active={active === 'contact'} />
+      </main>
+      <footer className="border-t border-line px-4 py-8 text-sm text-mute md:px-10">
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4">
+          <span>© {new Date().getFullYear()} {profile.name}</span>
+          <a href="#home" className="hover:text-signal">Back to top</a>
+        </div>
+      </footer>
+    </>
   );
 }
 

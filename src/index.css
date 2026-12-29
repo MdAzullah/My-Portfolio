@@ -3,46 +3,42 @@
 @tailwind utilities;
 
 @layer base {
-  * {
+  html {
     scroll-behavior: smooth;
+    scroll-padding-top: 9rem;
+    color-scheme: dark;
   }
-
+  @media (min-width: 768px) {
+    html { scroll-padding-top: 6.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
   body {
-    @apply bg-black text-white antialiased;
-    overflow-x: hidden;
+    @apply bg-ground text-ink font-body antialiased;
+    /* PCB / GCS grid */
+    background-image: radial-gradient(rgba(142, 152, 156, 0.13) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
-
-  ::selection {
-    @apply bg-cyan-500/30 text-cyan-100;
-  }
-
-  ::-webkit-scrollbar {
-    @apply w-2;
-  }
-
-  ::-webkit-scrollbar-track {
-    @apply bg-gray-950;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-gradient-to-b from-cyan-500 to-blue-600 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply from-cyan-400 to-blue-500;
-  }
+  ::selection { background: #FF6A13; color: #14171A; }
+  :focus-visible { outline: 2px solid #FF6A13; outline-offset: 3px; }
+  a { text-underline-offset: 0.2em; }
+  input, textarea { caret-color: #FF6A13; }
+  ::placeholder { color: #8E989C; opacity: 1; }
+  html { scrollbar-color: #2E363B #14171A; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: #14171A; }
+  ::-webkit-scrollbar-thumb { background: #2E363B; border: 2px solid #14171A; }
+  ::-webkit-scrollbar-thumb:hover { background: #FF6A13; }
+  .tabular { font-variant-numeric: tabular-nums; }
 }
 
-@layer utilities {
-  .glow {
-    box-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide transition-colors;
   }
-
-  .glow-hover:hover {
-    box-shadow: 0 0 30px rgba(34, 211, 238, 0.7);
-  }
-
-  .text-glow {
-    text-shadow: 0 0 20px rgba(34, 211, 238, 0.5);
-  }
+  .btn-primary { @apply btn bg-signal text-ground hover:bg-[#ff8442]; }
+  .btn-secondary { @apply btn border border-line text-ink hover:border-signal hover:text-signal; }
+  .h2 { @apply font-display text-5xl md:text-6xl font-semibold uppercase leading-none tracking-tight text-balance; }
+  .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
 }
