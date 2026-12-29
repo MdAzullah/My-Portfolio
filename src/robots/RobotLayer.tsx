@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { buildAntenna, buildArm, buildBlock, buildDog, buildDrone, buildPackage, buildPlane, buildRover, makeBeam, makeRing, makeShadow } from './models';
@@ -22,7 +22,8 @@ const OFFSCREEN_MARGIN = 160; // px: the drone never strays further than this ou
 // ---------- Section robots ----------
 const ARM_L1 = 250;
 const ARM_L2 = 250;
-const LOITER_RATE = 0.42; // rad/s: projects plane circling its waypoint
+const SURVEY_DURATION_S = 2.6; // whole lawnmower pattern; constant ground speed derived from path length
+const SURVEY_MARGIN = 170; // px the plane flies past each strip before turning
 const ARM_VIEW_YAW = 0.3; // must match buildArm view rotation.y (foreshortening compensation)
 
 const INTERACTIVE = 'a, button, [data-scan]';
@@ -46,6 +47,7 @@ const Pad = ({ size }: { size: number }) => (
 );
 
 export default function RobotLayer() {
+  const parked = useSyncExternalStore(robotStore.subscribe, () => robotStore.get().parked);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const spotRef = useRef<HTMLDivElement>(null);
   const cornerRef = useRef<HTMLDivElement>(null);
@@ -164,6 +166,17 @@ export default function RobotLayer() {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') return;
       tap = { x: e.clientX, y: e.clientY, until: performance.now() + 2500 };
+    };
+    const onFocus = (e: FocusEvent) => {
+      const el = (e.target as Element | null)?.closest?.(INTERACTIVE);
+      if (!el || !(e.target as Element).matches(':focus-visible')) return;
+      const r = el.getBoundingClientRect();
+      pointer.x = r.left + r.width / 2;
+      pointer.y = r.top + r.height / 2;
+      pointer.has = true;
+      pointer.last = performance.now();
+      pointer.el = el;
+      dirty = true;
     };
     const onScroll = () => {
       scrollVel = window.scrollY - lastScrollY;
@@ -640,45 +653,107 @@ export default function RobotLayer() {
       return moving || anyDust || !parked;
     };
 
-    // ---------- Projects: fixed-wing loitering over a waypoint beside the heading ----------
+    // ---------- Projects: fixed-wing survey, one back-and-forth pattern; each pass reveals a strip ----------
     const plane = buildPlane();
-    plane.root.scale.setScalar(46);
+    plane.root.scale.setScalar(56);
+    plane.root.visible = false;
     const planeShadow = makeShadow(0.4);
-    const wp = makeRing(0xff6a13, 0.8);
-    opacityOf(wp).opacity = 0.5;
-    wp.scale.setScalar(7);
-    scene.add(planeShadow, wp, plane.root);
-    let loiterA = 0;
-    let pulseT = 0;
-    const updateLoiter = (dt: number, now: number) => {
-      const bay = query('[data-bay="loiter"]');
-      const r = bay ? rectOf(bay) : undefined;
-      const vis = !!r && onScreen(r, H);
-      plane.root.visible = planeShadow.visible = wp.visible = vis;
-      if (!r || !vis) return false;
-      const parked = robotStore.get().parked;
-      if (!parked) loiterA += dt * LOITER_RATE;
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const rx = r.width / 2 - 50;
-      const ry = r.height / 2 - 24;
-      const x = cx + Math.cos(loiterA) * rx;
-      const y = cy + Math.sin(loiterA) * ry + (parked ? 0 : Math.sin(now * 0.0013) * 3);
-      const heading = Math.atan2(-Math.cos(loiterA) * ry, -Math.sin(loiterA) * rx); // along the orbit (world y is up)
-      plane.root.position.set(x, -y, 400);
-      plane.root.rotation.z = heading;
-      plane.body.rotation.x = damp(plane.body.rotation.x, parked ? 0 : -0.42, 3, dt); // banked into the turn
-      if (!parked) plane.prop.rotation.x += dt * 50;
-      planeShadow.position.set(x + 24, -(y + 38), 15);
-      planeShadow.scale.set(92, 30, 1);
-      planeShadow.rotation.z = heading;
-      wp.position.set(cx, -cy, 10);
-      pulseT -= dt;
-      if (!parked && pulseT <= 0) {
-        pulseT = 2.6;
-        spawnRing(cx, cy, { color: 0xff6a13, from: 8, to: 44, dur: 1.4, op: 0.45, layer: 0 });
+    const footprint = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.08, depthWrite: false }));
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff6a13, transparent: true, opacity: 0.7, depthWrite: false }));
+    footprint.visible = edge.visible = planeShadow.visible = false;
+    scene.add(planeShadow, footprint, edge, plane.root);
+    const SV = { state: 'wait' as 'wait' | 'armed' | 'fly' | 'done', d: 0 };
+    const strips = () => [...document.querySelectorAll<HTMLElement>('[data-strip]')];
+    const hideStrip = (el: HTMLElement, i: number) => (el.style.clipPath = i % 2 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)');
+    const endSurvey = () => {
+      strips().forEach((el) => (el.style.clipPath = ''));
+      plane.root.visible = planeShadow.visible = footprint.visible = edge.visible = false;
+      SV.state = 'done';
+    };
+    const updateSurvey = (dt: number) => {
+      if (SV.state === 'done') return false;
+      const list = strips();
+      if (!list.length) return false;
+      if (robotStore.get().parked || W < 768) {
+        endSurvey();
+        return false;
       }
-      return !parked;
+      const rs = list.map(rectOf);
+      // hide the strips while they are still below the fold, so nobody watches cards disappear
+      if (SV.state === 'wait' && rs[0].top < H + 240) {
+        list.forEach(hideStrip);
+        SV.state = 'armed';
+      }
+      if (SV.state === 'armed' && rs[0].top < H * 0.72) {
+        SV.state = 'fly';
+        SV.d = 0;
+      }
+      if (SV.state !== 'fly') return false;
+
+      // lawnmower path: passes joined by semicircular turns, flown at one constant ground speed
+      type Leg = { len: number; at: (u: number) => { x: number; y: number; hdg: number }; pass?: number; turn?: number };
+      const legs: Leg[] = [];
+      rs.forEach((r, i) => {
+        const dir = i % 2 ? -1 : 1;
+        const y = r.top + r.height / 2;
+        const x0 = dir > 0 ? r.left - SURVEY_MARGIN : r.right + SURVEY_MARGIN;
+        const x1 = dir > 0 ? r.right + SURVEY_MARGIN : r.left - SURVEY_MARGIN;
+        legs.push({ len: Math.abs(x1 - x0), pass: i, at: (u) => ({ x: x0 + (x1 - x0) * u, y, hdg: dir > 0 ? 0 : Math.PI }) });
+        const next = rs[i + 1];
+        if (next) {
+          const y1 = next.top + next.height / 2;
+          const R = (y1 - y) / 2;
+          const cy = y + R;
+          legs.push({
+            len: Math.PI * R,
+            turn: dir,
+            at: (u) => {
+              const a = -Math.PI / 2 + Math.PI * u;
+              return { x: x1 + dir * Math.cos(a) * R, y: cy + Math.sin(a) * R, hdg: Math.atan2(-Math.cos(a), -dir * Math.sin(a)) };
+            },
+          });
+        }
+      });
+      const total = legs.reduce((t, l) => t + l.len, 0);
+      SV.d += (total / SURVEY_DURATION_S) * dt;
+      if (SV.d >= total) {
+        endSurvey();
+        return false;
+      }
+      let d = SV.d;
+      let leg = legs[0];
+      for (const l of legs) {
+        leg = l;
+        if (d <= l.len) break;
+        d -= l.len;
+      }
+      const u = clamp(d / leg.len, 0, 1);
+      const { x, y, hdg } = leg.at(u);
+      // reveal: strips already flown are fully shown; the current pass uncovers up to the plane
+      list.forEach((el, i) => {
+        if (leg.pass === undefined ? i <= (legs.indexOf(leg) - 1) / 2 : i < leg.pass) el.style.clipPath = '';
+      });
+      if (leg.pass !== undefined) {
+        const r = rs[leg.pass];
+        const dir = leg.pass % 2 ? -1 : 1;
+        const pct = clamp(dir > 0 ? (x - r.left) / r.width : (r.right - x) / r.width, 0, 1) * 100;
+        list[leg.pass].style.clipPath = dir > 0 ? `inset(0 ${100 - pct}% 0 0)` : `inset(0 0 0 ${100 - pct}%)`;
+        const over = x > r.left && x < r.right;
+        footprint.visible = edge.visible = over;
+        footprint.position.set(x - dir * 30, -y, 20);
+        footprint.scale.set(60, r.height, 1);
+        edge.position.set(x, -y, 21);
+        edge.scale.set(2, r.height, 1);
+      } else footprint.visible = edge.visible = false;
+      plane.root.visible = planeShadow.visible = true;
+      plane.root.position.set(x, -y, 400);
+      plane.root.rotation.z = hdg;
+      plane.body.rotation.x = damp(plane.body.rotation.x, leg.turn ? 0.65 * leg.turn : 0, 6, dt); // bank into the U-turn
+      plane.prop.rotation.x += dt * 60;
+      planeShadow.position.set(x + 26, -(y + 44), 15);
+      planeShadow.scale.set(110, 36, 1);
+      planeShadow.rotation.z = hdg;
+      return true;
     };
 
     // ---------- Contact: tracking antenna ----------
@@ -723,7 +798,7 @@ export default function RobotLayer() {
       raf = requestAnimationFrame(frame);
       const dt = Math.min((now - last) / 1000, 1 / 30);
       last = now;
-      const busy = [updateDrone(dt, now), updateDog(dt, now), updateArm(dt), updateRover(dt, now), updateLoiter(dt, now), updateAntenna(dt), updateFx(dt)].some(Boolean);
+      const busy = [updateDrone(dt, now), updateDog(dt, now), updateArm(dt), updateRover(dt, now), updateSurvey(dt), updateAntenna(dt), updateFx(dt)].some(Boolean);
       scrollVel *= 0.9;
       if (!(busy || dirty || coarse)) return; // idle: skip GPU work
       dirty = false;
@@ -744,6 +819,7 @@ export default function RobotLayer() {
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('focusin', onFocus);
     window.addEventListener('skill-pick', onPick);
     window.addEventListener('message-sent', onSent);
     window.addEventListener('message-sent', onTransmit);
@@ -758,11 +834,13 @@ export default function RobotLayer() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('focusin', onFocus);
       window.removeEventListener('skill-pick', onPick);
       window.removeEventListener('message-sent', onSent);
       window.removeEventListener('message-sent', onTransmit);
       window.removeEventListener('message-transmit', onTransmit);
       unsub();
+      endSurvey();
       document.querySelectorAll('.lit').forEach((el) => el.classList.remove('lit'));
       A.plate?.removeAttribute('data-receiving');
       renderer.dispose();
@@ -782,6 +860,15 @@ export default function RobotLayer() {
       <div ref={cornerRef} aria-hidden className="pointer-events-none fixed bottom-3 right-3 z-[39]">
         <Pad size={64} />
       </div>
+      {parked && (
+        <button
+          type="button"
+          onClick={() => robotStore.setParked(false)}
+          className="group fixed bottom-6 right-[5.25rem] z-[39] flex items-center gap-2 border border-signal bg-ground/95 px-3 py-2 font-display text-sm font-semibold uppercase tracking-wide text-ink hover:bg-signal hover:text-ground"
+        >
+          Robots parked · <span className="text-signal group-hover:text-ground">Fly</span>
+        </button>
+      )}
     </>,
     document.body,
   );

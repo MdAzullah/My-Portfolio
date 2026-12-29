@@ -14,7 +14,7 @@ export const profile = {
   cvUrl: null as string | null, // e.g. `${BASE}cv.pdf` after adding public/cv.pdf
   photoUrl: null as string | null, // e.g. `${BASE}photo.jpg` after adding public/photo.jpg
   email: 'mohammed.azizullah.eng@gmail.com',
-  // Free access key from https://web3forms.com (sent to this email). Without it the form opens the visitor's mail app.
+  // Optional Web3Forms key (https://web3forms.com). Without it the form sends through FormSubmit to `email`.
   formKey: null as string | null,
   github: 'https://github.com/MdAzullah',
   linkedin: 'https://www.linkedin.com/in/mohammed-azizullah',

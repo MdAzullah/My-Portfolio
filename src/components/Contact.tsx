@@ -3,7 +3,7 @@ import { Github, Linkedin, Mail, Send } from 'lucide-react';
 import { profile } from '../data/content';
 import Section from './Section';
 
-type Status = 'idle' | 'sending' | 'sent' | 'error' | 'mail-app';
+type Status = 'idle' | 'sending' | 'sent' | 'error';
 
 const Contact = ({ active }: { active: boolean }) => {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
@@ -14,24 +14,24 @@ const Contact = ({ active }: { active: boolean }) => {
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const button = e.currentTarget.querySelector('button[type="submit"]');
-    if (!profile.formKey) {
-      // No form service configured: hand the message to the visitor's mail app and keep the text.
-      const subject = encodeURIComponent(`Portfolio message from ${form.name}`);
-      const body = encodeURIComponent(`${form.message}\n\nFrom: ${form.name} <${form.email}>`);
-      window.dispatchEvent(new CustomEvent('message-transmit'));
-      window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
-      setStatus('mail-app');
-      return;
-    }
     setStatus('sending');
+    window.dispatchEvent(new CustomEvent('message-transmit')); // antenna starts transmitting
+    const subject = `Portfolio message from ${form.name}`;
     try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ access_key: profile.formKey, subject: `Portfolio message from ${form.name}`, ...form }),
-      });
-      const data = (await res.json()) as { success?: boolean };
-      if (!res.ok || !data.success) throw new Error('send failed');
+      // Web3Forms when a key is configured; otherwise FormSubmit (no key: the first message sends a one-time activation email)
+      const res = profile.formKey
+        ? await fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ access_key: profile.formKey, subject, ...form }),
+          })
+        : await fetch(`https://formsubmit.co/ajax/${profile.email}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ ...form, _subject: subject, _template: 'table', _captcha: 'false' }),
+          });
+      const data = (await res.json()) as { success?: boolean | string };
+      if (!res.ok || !(data.success === true || data.success === 'true')) throw new Error('send failed');
       setStatus('sent');
       setForm({ name: '', email: '', message: '' });
       window.dispatchEvent(new CustomEvent('message-sent', { detail: { el: button } }));
@@ -69,8 +69,12 @@ const Contact = ({ active }: { active: boolean }) => {
           </button>
           <p role="status" className={`min-h-[1.5rem] text-sm ${status === 'sent' ? 'font-semibold text-ok' : status === 'error' ? 'text-signal' : 'text-mute'}`}>
             {status === 'sent' && 'Message sent. I’ll reply by email.'}
-            {status === 'error' && `Couldn’t send. Your message is still here: try again, or email ${profile.email}.`}
-            {status === 'mail-app' && `Your email app should now open with the message. If it didn’t, email ${profile.email}.`}
+            {status === 'error' && (
+              <>
+                Couldn’t send. Your message is still here: try again, or{' '}
+                <a className="underline" href={`mailto:${profile.email}?subject=${encodeURIComponent(`Portfolio message from ${form.name}`)}&body=${encodeURIComponent(form.message)}`}>email it to me</a>.
+              </>
+            )}
           </p>
         </form>
         <div className="flex flex-col">
