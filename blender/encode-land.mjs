@@ -1,0 +1,11 @@
+// Landing pictures -> land.mp4, on the page colour. node encode-land.mjs <public/drone> <sharp module> <blender.exe> <frames folder> <fps>
+import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url'; import { mkdirSync, readdirSync, rmSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+const [, , o, mod, blender, src, fps] = process.argv; const out = resolve(o).replaceAll('\\', '/'); const sharp = (await import(pathToFileURL(mod + '/dist/index.mjs').href)).default; const P = import.meta.dirname.replaceAll('\\', '/');
+const PAGE = [0xE8, 0xEB, 0xEC], GLOW = [0xEC, 0xEF, 0xF0], smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }; // same as encode-film2.mjs
+await Promise.all([['lg', 1000, 832], ['sm', 640, 532]].map(async ([s, W, H]) => {
+  const tmp = `${P}/film60/pack-land-${s}`; rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true }); const todo = readdirSync(src).filter((f) => f.endsWith('.png')).sort().map((f, i) => [f, i]);
+  await Promise.all(Array.from({ length: 5 }, async () => { while (todo.length) { const [f, n] = todo.shift(); const { data, info } = await sharp(`${src}/${f}`).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); const { width: w, height: h } = info, rgb = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) { const x = (i % w) / w, y = Math.floor(i / w) / h, side = 0.02 + 0.13 * smooth((y - 0.6) / 0.14), a = (data[i * 4 + 3] / 255) * smooth(x / side) * smooth((1 - x) / side) * smooth((1 - y) / 0.05), g = smooth(1 - Math.hypot(x - 0.5, (y - 0.45) * 0.95) / 0.47); for (let k = 0; k < 3; k++) rgb[i * 3 + k] = Math.round(data[i * 4 + k] * a + (PAGE[k] + (GLOW[k] - PAGE[k]) * g) * (1 - a)); }
+    await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).resize(W, H, { fit: 'fill' }).png({ compressionLevel: 1 }).toFile(`${tmp}/f${String(n).padStart(4, '0')}.png`); } }));
+  execFileSync(blender, ['--background', '--factory-startup', '--python-exit-code', '3', '--python', `${P}/encode-mp4.py`, '--', tmp, `${out}/${s}/land.mp4`, String(W), String(H), fps, 'HIGH'], { stdio: 'ignore', timeout: 120000 }); rmSync(tmp, { recursive: true });
+})); console.log('land done');

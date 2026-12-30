@@ -5,7 +5,7 @@ import Section from './Section';
 
 type Status = 'idle' | 'sending' | 'sent' | 'error';
 
-const Contact = ({ active }: { active: boolean }) => {
+const Contact = () => {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [status, setStatus] = useState<Status>('idle');
   const change = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -13,9 +13,7 @@ const Contact = ({ active }: { active: boolean }) => {
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const button = e.currentTarget.querySelector('button[type="submit"]');
     setStatus('sending');
-    window.dispatchEvent(new CustomEvent('message-transmit')); // antenna starts transmitting
     const subject = `Portfolio message from ${form.name}`;
     const timeout = new AbortController();
     const timer = window.setTimeout(() => timeout.abort(), 15000); // slow networks: fail clearly instead of hanging
@@ -38,7 +36,6 @@ const Contact = ({ active }: { active: boolean }) => {
       if (!res.ok || !(data.success === true || data.success === 'true')) throw new Error('send failed');
       setStatus('sent');
       setForm({ name: '', email: '', message: '' });
-      window.dispatchEvent(new CustomEvent('message-sent', { detail: { el: button } }));
     } catch {
       setStatus('error'); // the visitor's text stays in the form
     } finally {
@@ -53,9 +50,9 @@ const Contact = ({ active }: { active: boolean }) => {
   ];
 
   return (
-    <Section id="contact" wp={6} total={6} title="Contact" active={active}>
+    <Section id="contact" title="Contact">
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.2fr_1fr]">
-        <form onSubmit={submit} className="hud space-y-5 border border-line bg-panel p-6 md:p-8">
+        <form onSubmit={submit} className="space-y-5 bg-panel p-6 md:p-8">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-mute">Name</span>
@@ -98,7 +95,6 @@ const Contact = ({ active }: { active: boolean }) => {
               </li>
             ))}
           </ul>
-          <div data-bay="antenna" aria-hidden className="mt-auto hidden h-44 lg:block" />
         </div>
       </div>
     </Section>

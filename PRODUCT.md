@@ -16,13 +16,13 @@ Personal portfolio of Mohammed Azizullah, UAV Systems Engineer Intern at Enord P
 Electronics engineer who builds across the whole stack of an uncrewed system: firmware (ESP-IDF, C), robot software (ROS 2, Gazebo, SLAM), and ground-station tooling (MAVLink telemetry, log analysis in the browser).
 
 ## Capabilities and Constraints
-- Stack: React 18 + TypeScript + Vite + Tailwind; Three.js allowed for robots (built from primitives, no external 3D files).
+- Stack: React 18 + TypeScript + Vite + Tailwind; 3D is rendered in Blender to image frames in public/drone (scripts in blender/).
 - Hosted on GitHub Pages under `/My-Portfolio/`; deploys from `main` via `.github/workflows/deploy.yml`.
 - Contact form posts to FormSubmit (or Web3Forms when `profile.formKey` is set); no own backend.
-- Robots must never slow reading: text first, one shared canvas loaded after, works without WebGL, keyboard-accessible, "Land drone" toggle, respects prefers-reduced-motion.
+- The film must never slow reading: text first, a still picture with reduced motion, data saver or a slow network.
 
 ## Brand Commitments
-User-specified binding visual constraints: ground-control-station + PCB look; bg #14171A, panels #1D2226, text #E9ECEA, secondary #8E989C, safety orange #FF6A13 (dark text on orange), green #4CC38A only for real status; Barlow Condensed / Barlow / IBM Plex Mono (telemetry numbers only). Hero carries a live flight display (src/components/Pfd.tsx) driven by the real drone state, never by invented data. No neon cyan/purple glow, glass cards, gradient text or fake data.
+Bright studio look, chosen after the user rejected the dark ground-control theme and its small robots (Dec 2026): page #E8EBEC, sections #F8F9F9, text #14191C, secondary #526068, safety orange #FF6A13 only as a surface with dark text, #B53A06 for orange text. Barlow Condensed / Barlow. Motion: the Blender drone film in the hero, a realistic drone that follows the cursor, a robot dog in About, a robot arm that moves the skill boxes, and one Blender loop per project that shows what the project does (user request). No neon glow, glass cards, gradient text or fake data.
 
 ## Evidence on Hand
 - Projects: AeroVane, Autonomous Indoor AMR, Guardian Beacon, Smart home automation (KiCad, no repo), Multi-threaded File Search, Bank Management System — see `src/data/projects.json`. Results come from the CV.
@@ -32,5 +32,5 @@ User-specified binding visual constraints: ground-control-station + PCB look; bg
 
 ## Product Principles
 1. Content is readable instantly; animation is an addition, never a gate.
-2. Only real facts; missing facts are visible placeholders, not invented.
+2. Only real facts; missing facts are left out of the page, never invented.
 3. Every project links to working proof (its repo).
