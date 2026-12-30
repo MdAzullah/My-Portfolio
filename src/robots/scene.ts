@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BASE } from '../data/content';
 import { heroLanded } from '../lib/heroLanded';
+import { inTurn, quietMoment } from '../lib/quiet';
 
 /** Joints of a model by the names given in Portfolio-3D/robots.py. 1 unit = 100 mm, front is +Z, up is +Y. */
 export type Joints = Record<string, THREE.Object3D>;
@@ -22,13 +23,17 @@ export type Stage = {
 export async function createStage(canvas: HTMLCanvasElement, model: 'drone' | 'dog' | 'arm'): Promise<Stage> {
   await heroLanded;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(`${BASE}robots/${model}.glb`);
+  const gltf = await loader.loadAsync(`${BASE}robots/${model}.glb`); // downloads freely; only the set-up below waits its turn
+  return inTurn(() => build(canvas, model, gltf));
+}
+
+async function build(canvas: HTMLCanvasElement, model: 'drone' | 'dog' | 'arm', gltf: Awaited<ReturnType<GLTFLoader['loadAsync']>>): Promise<Stage> {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.03);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.03, 0.1, 100, { size: 128 }); // small robots: a 128 px reflection is plenty, 4x less work than the default
   pmrem.dispose();
   scene.environment = env.texture;
   scene.environmentIntensity = model === 'drone' ? 0.35 : 0.6;
@@ -43,6 +48,8 @@ export async function createStage(canvas: HTMLCanvasElement, model: 'drone' | 'd
   });
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100, 100);
   await renderer.compileAsync(scene, camera); // prepares the materials without stopping the page
+  await quietMoment(); // the first draw is the heaviest step: give it its own pause in the scrolling
+  renderer.render(scene, camera); // finishes the shader programs here, not on the first visible frame
   return {
     scene,
     camera,

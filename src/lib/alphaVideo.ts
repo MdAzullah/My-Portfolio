@@ -14,10 +14,16 @@ void main(){
 
 export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: AbortSignal): AlphaVideo {
   const video = document.createElement('video');
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+  // the WebGL context is made only once the video has arrived, in an idle slot: creating it costs time the first page load should not pay
+  let gl: WebGLRenderingContext | null = null;
   let texture: WebGLTexture | null = null;
+  let shownAt = -1;
+  let disposed = false;
   const draw = () => {
     if (!gl || video.readyState < 2) return;
+    // the screen refreshes faster than the video changes: upload a picture only once
+    if (video.currentTime === shownAt) return;
+    shownAt = video.currentTime;
     if (canvas.width !== video.videoWidth) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight / 2;
@@ -27,6 +33,10 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const start = async () => {
+    await loadVideo(video, url, signal);
+    await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 500 }) : setTimeout(r, 0)));
+    if (signal.aborted || disposed) throw new Error('aborted'); // the flight was skipped meanwhile: no context needed
+    gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
     if (!gl) throw new Error('no WebGL');
     const program = gl.createProgram()!;
     for (const [type, code] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
@@ -46,7 +56,6 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    await loadVideo(video, url, signal);
     draw(); // the first, costly upload happens before the flight, not during it
   };
   return {
@@ -54,6 +63,7 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     ready: start(),
     draw,
     dispose() {
+      disposed = true;
       video.pause();
       video.removeAttribute('src');
       if (gl && texture) gl.deleteTexture(texture);

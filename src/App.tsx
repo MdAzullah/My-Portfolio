@@ -8,6 +8,7 @@ import Projects from './components/Projects';
 import Contact from './components/Contact';
 import { profile, SECTIONS } from './data/content';
 import { heroLanded } from './lib/heroLanded';
+import { quietMoment } from './lib/quiet';
 import { modest } from './lib/device';
 import { useActiveSection } from './hooks/useActiveSection';
 
@@ -31,7 +32,8 @@ function App() {
   useEffect(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches || modest()) return;
     let here = true;
-    void heroLanded.then(() => here && setCanFly(true));
+    // the 3D code is large: it is fetched and started only once the visitor pauses, never mid-scroll
+    void heroLanded.then(() => quietMoment(1200)).then(() => here && setCanFly(true)); // visitors usually start scrolling right after the landing
     return () => {
       here = false;
     };

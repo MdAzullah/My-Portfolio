@@ -47,8 +47,13 @@ const flown = (u: number) => {
 class Clip {
   private blobs: (Blob | undefined)[] = [];
   private maps = new Map<number, ImageBitmap | null>(); // null: being decoded
+  private started?: Promise<void>;
   constructor(private dir: string, readonly count: number, private signal: AbortSignal) {}
-  async load(lanes = 6) {
+  /** Starts the download once; later calls return the same promise. */
+  load(lanes = 6) {
+    return (this.started ??= this.fetchAll(lanes));
+  }
+  private async fetchAll(lanes: number) {
     const order = [0, this.count - 1];
     for (const step of [8, 4, 2, 1]) for (let i = 0; i < this.count; i += step) if (!order.includes(i)) order.push(i);
     await Promise.all(Array.from({ length: lanes }, async () => {
@@ -108,6 +113,8 @@ const DroneFilm = () => {
   const shade = useRef<HTMLImageElement>(null);
   const plane = useRef<HTMLCanvasElement>(null);
   const hint = useRef<HTMLParagraphElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const root = box.current;
@@ -120,13 +127,29 @@ const DroneFilm = () => {
       const k = f - i;
       for (const { l, li, line } of parts) {
         const [a, b] = [track[l.part][i], track[l.part][i + 1]];
-        li.style.opacity = line.style.opacity = String(clamp((f - l.at) / 8));
+        const o = clamp((f - l.at) / 8);
+        li.style.opacity = line.style.opacity = String(o);
+        li.style.transform = `translateX(${(1 - smooth(o)) * (l.right ? 14 : -14)}px)`;
         if (f < l.at) continue; // not visible yet
+        const x = `${a[0] + (b[0] - a[0]) * k}%`;
+        const y = `${a[1] + (b[1] - a[1]) * k}%`;
         for (const s of line.children) {
-          s.setAttribute('x2', `${a[0] + (b[0] - a[0]) * k}%`);
-          s.setAttribute('y2', `${a[1] + (b[1] - a[1]) * k}%`);
+          if (s.tagName === 'circle') {
+            s.setAttribute('cx', x);
+            s.setAttribute('cy', y);
+          } else {
+            s.setAttribute('x2', x);
+            s.setAttribute('y2', y);
+          }
         }
       }
+    };
+    let partsOff = -1;
+    /** Rail under the picture: how far apart it is, and how many labelled parts are off. */
+    const progress = (f: number) => {
+      rail.current?.style.setProperty('--p', String(f / (ANAT - 1)));
+      const n = LABELS.filter((l) => f >= l.at).length;
+      if (n !== partsOff && count.current) count.current.textContent = `${(partsOff = n)}/${LABELS.length} parts`;
     };
     if (still) {
       place(ANAT - 1);
@@ -251,6 +274,7 @@ const DroneFilm = () => {
           if (part > 0.004 && best.next && mix === 1) draw(best.next, part);
           shown = key;
           place(pos);
+          progress(pos);
         }
         if (hint.current && window.scrollY > 60) hint.current.style.opacity = '0';
       }
@@ -258,7 +282,10 @@ const DroneFilm = () => {
       else last = 0;
     };
     // what is needed first downloads first
-    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(() => (flight = 'ready'), () => (flight = 'failed'));
+    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(() => {
+      flight = 'ready';
+      void anat.load(3); // the take-apart pictures arrive during the flight, ready for the first scroll
+    }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       if (visible && !raf) raf = requestAnimationFrame(tick);
@@ -285,6 +312,7 @@ const DroneFilm = () => {
           {LABELS.map((l) => (
             <g key={l.part} data-lead={l.part} style={{ opacity: 0 }}>
               {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} />)}
+              <circle r="3.5" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
             </g>
           ))}
         </svg>
@@ -298,7 +326,19 @@ const DroneFilm = () => {
         </ul>
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
-      {!still && <p ref={hint} className="mt-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>}
+      {!still && (
+        <div className="relative mx-auto mt-2 hidden max-w-[22rem] md:block">
+          <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
+          <div ref={rail} aria-hidden className="anat-rail mt-6 flex items-center gap-3 text-xs text-mute">
+            <span>Assembled</span>
+            <span className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-line">
+              <span className="absolute inset-0 origin-left bg-signal" style={{ transform: 'scaleX(var(--p, 0))' }} />
+              {LABELS.map((l) => <i key={l.part} className="absolute top-0 h-full w-px bg-ground" style={{ left: `${(l.at / (ANAT - 1)) * 100}%` }} />)}
+            </span>
+            <span ref={count} className="w-14 text-right tabular-nums">0/{LABELS.length} parts</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

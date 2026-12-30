@@ -51,7 +51,13 @@
   .drone-film { max-width: calc((100svh - 9rem) * 1.2); }
   .film-layer {
     position: absolute; inset: 0; width: 100%; height: 100%;
+    /* the render's own backdrop fades into the page: no visible rectangle around the drone */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 4%, #000 92%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 4%, #000 92%, transparent);
+    mask-composite: intersect;
   }
+  .drone-film li { will-change: opacity, transform; }
   /* the hero is held still while scrolling takes the drone apart: about 18 wheel steps, then 6 more to read the labels */
   @media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
     .hero-pin { height: calc(100svh + 2400px); }

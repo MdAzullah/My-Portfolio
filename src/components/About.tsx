@@ -1,10 +1,11 @@
 import { about, experience, profile } from '../data/content';
 import { lazy, Suspense } from 'react';
 import { heroLanded } from '../lib/heroLanded';
+import { quietMoment } from '../lib/quiet';
 import { modest } from '../lib/device';
 import Section from './Section';
 
-const Dog = lazy(() => heroLanded.then(() => import('../robots/Dog')));
+const Dog = lazy(() => heroLanded.then(() => quietMoment(1200)).then(() => import('../robots/Dog')));
 
 const work = experience.find((e) => e.kind === 'work');
 const degree = experience.find((e) => e.kind === 'education');
