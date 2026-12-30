@@ -1,8 +1,24 @@
 # Mohammed Azizullah: Portfolio
 
-Portfolio of a UAV Systems Engineer. Live at **https://mdazullah.github.io/My-Portfolio/**.
+Portfolio of a UAV Systems Engineer: ArduPilot firmware, ROS 2 simulation, RTK GPS navigation and flight-log analysis.
 
-Built with React 18, TypeScript, Vite, Tailwind CSS and Three.js. The drone, robots and project films are modelled and rendered in Blender.
+![Home page with the drone taken apart above its landing pad](docs/preview.webp)
+
+| | Link |
+|---|---|
+| Live site (from `main`) | https://mdazullah.github.io/My-Portfolio/ |
+| On your own computer, after `npm run dev` | http://localhost:5173/My-Portfolio/ |
+
+## What is on the page
+
+- **Home:** a drone flies in from a random side, lands on an H pad, and comes apart as you scroll
+- **About:** a robot dog that walks and looks towards the cursor
+- **Projects:** a short film for each of the six projects
+- **Skills:** a robot arm that picks the chosen skill and sets it on the panel
+- **Cursor drone:** follows the mouse and locks onto links; "Land drone" in the menu switches it off
+- Works on phones, tablets and large screens, with lighter versions for slow connections and reduced motion
+
+Built with React 18, TypeScript, Vite, Tailwind CSS and Three.js. The models and films are made in Blender.
 
 ## Set up on a new computer
 
