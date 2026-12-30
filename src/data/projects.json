@@ -14,10 +14,10 @@
     ],
     "category": "Drones",
     "github": "https://github.com/MdAzullah/AeroVane",
-    "media": null,
+    "media": "aerovane",
     "featured": true,
     "summary": "Offline-first drone telemetry and flight-log analysis suite that runs in the browser.",
-    "art": "telemetry"
+    "mediaAlt": "Illustrative animation: a quadcopter flies while a laptop plots its altitude, vibration and GPS path"
   },
   {
     "id": 2,
@@ -34,10 +34,10 @@
     ],
     "category": "Robotics",
     "github": "https://github.com/MdAzullah/Autonomous-Indoor-AMR",
-    "media": null,
+    "media": "amr",
     "featured": true,
     "summary": "Simulated ROS 2 robot that explores an indoor room on its own while building a LiDAR map.",
-    "art": "lidar"
+    "mediaAlt": "Illustrative animation: a four-wheel robot drives around a room and its LiDAR marks the walls and obstacles"
   },
   {
     "id": 3,
@@ -55,10 +55,10 @@
     ],
     "category": "Embedded",
     "github": "https://github.com/MdAzullah/Safty-device",
-    "media": null,
+    "media": "beacon",
     "featured": true,
     "summary": "ESP32 + GPS/GSM safety device with SOS alerts and a live web dashboard.",
-    "art": "sos"
+    "mediaAlt": "Illustrative animation: the SOS button is pressed, a signal goes out and a pin appears on a phone map"
   },
   {
     "id": 6,
@@ -74,10 +74,10 @@
     ],
     "category": "PCB",
     "github": null,
-    "media": null,
+    "media": "home",
     "featured": false,
     "summary": "ESP32 home automation with a custom four-layer control board designed in KiCad.",
-    "art": "pcb"
+    "mediaAlt": "Illustrative animation: relays on a control board switch on a lamp and a fan"
   },
   {
     "id": 4,
@@ -93,10 +93,10 @@
     ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/multi-thread-file-search",
-    "media": null,
+    "media": "search",
     "featured": false,
     "summary": "Multi-threaded C++17 keyword search that times single- against multi-threaded runs.",
-    "art": "threads"
+    "mediaAlt": "Illustrative animation: four threads scan rows of files at the same time and lift out the matches"
   },
   {
     "id": 5,
@@ -113,9 +113,9 @@
     ],
     "category": "C++",
     "github": "https://github.com/MdAzullah/Bank-management-system",
-    "media": null,
+    "media": "bank",
     "featured": false,
     "summary": "Console banking app in C++ with login, transactions and file-based storage.",
-    "art": "ledger"
+    "mediaAlt": "Illustrative animation: a safe opens, coins are deposited and it locks again"
   }
 ]

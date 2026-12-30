@@ -1,10 +1,3 @@
-/* animatable colour for the HUD corner brackets */
-@property --hud {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #3A444A;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,122 +5,56 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 9rem;
-    color-scheme: dark;
+    scroll-padding-top: 6rem;
+    color-scheme: light;
+    scrollbar-color: #9AA5AA #E8EBEC;
   }
-  @media (min-width: 768px) {
-    html { scroll-padding-top: 6.5rem; }
-  }
+  @media (min-width: 768px) { html { scroll-padding-top: 4rem; } }
   /* big monitors: scale the whole rem-based layout instead of leaving it small in the middle */
   @media (min-width: 1920px) { html { font-size: 112.5%; } }
   @media (min-width: 2400px) { html { font-size: 125%; } }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-  }
-  body {
-    @apply bg-ground text-ink font-body antialiased;
-    /* PCB / GCS grid */
-    background-image: radial-gradient(rgba(142, 152, 156, 0.13) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  ::selection { background: #FF6A13; color: #14171A; }
-  :focus-visible { outline: 2px solid #FF6A13; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { @apply bg-ground font-body text-ink antialiased; }
+  ::selection { background: #FF6A13; color: #14191C; }
+  :focus-visible { outline: 2px solid #B53A06; outline-offset: 3px; }
   a { text-underline-offset: 0.2em; }
-  input, textarea { caret-color: #FF6A13; }
-  ::placeholder { color: #8E989C; opacity: 1; }
-  html { scrollbar-color: #2E363B #14171A; }
-  ::-webkit-scrollbar { width: 10px; }
-  ::-webkit-scrollbar-track { background: #14171A; }
-  ::-webkit-scrollbar-thumb { background: #2E363B; border: 2px solid #14171A; }
-  ::-webkit-scrollbar-thumb:hover { background: #FF6A13; }
+  input, textarea { caret-color: #B53A06; }
+  ::placeholder { color: #526068; opacity: 1; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 
 @layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide transition-colors;
-  }
-  /* cut corner like aircraft placards; removed on keyboard focus so the focus ring is never clipped */
-  .btn-primary {
-    @apply btn bg-signal text-ground hover:bg-[#ff8442];
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
-  }
-  .btn-primary:focus-visible { clip-path: none; }
-  .btn > svg { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
-  .btn:hover > svg:last-child { transform: translateX(3px); }
-  .btn:hover > svg.lucide-arrow-down:last-child { transform: translateY(3px); }
-  .btn-secondary { @apply btn border border-line text-ink hover:border-signal hover:text-signal; }
-  .h2 { @apply font-display text-5xl md:text-6xl font-semibold uppercase leading-none tracking-tight text-balance; }
-  .lit { background: linear-gradient(90deg, rgba(255, 226, 196, 0.10), transparent 75%); }
-  .lit h3 { color: #fff; }
-  #work-plate > * { transition: opacity 0.25s; }
-  #work-plate[data-receiving] > * { opacity: 0.15; }
-  #projects article { transition: border-color 0.3s; }
-  /* HUD frame: four corner brackets over a panel border; they turn orange when the panel is in use */
-  .hud { position: relative; transition: --hud 0.3s; }
-  .hud::after {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    pointer-events: none;
-    --b: 14px;
-    background:
-      linear-gradient(var(--hud), var(--hud)) top left / var(--b) 2px,
-      linear-gradient(var(--hud), var(--hud)) top left / 2px var(--b),
-      linear-gradient(var(--hud), var(--hud)) top right / var(--b) 2px,
-      linear-gradient(var(--hud), var(--hud)) top right / 2px var(--b),
-      linear-gradient(var(--hud), var(--hud)) bottom left / var(--b) 2px,
-      linear-gradient(var(--hud), var(--hud)) bottom left / 2px var(--b),
-      linear-gradient(var(--hud), var(--hud)) bottom right / var(--b) 2px,
-      linear-gradient(var(--hud), var(--hud)) bottom right / 2px var(--b);
-    background-repeat: no-repeat;
-  }
-  .hud:hover, .hud:focus-within, .hud[data-on] { --hud: #FF6A13; }
+  .btn { @apply inline-flex items-center justify-center gap-2 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide transition-colors; }
+  .btn-primary { @apply btn bg-safety text-ink hover:bg-[#ff8442]; }
+  .btn-secondary { @apply btn border border-ink/40 text-ink hover:border-ink hover:bg-ink hover:text-ground; }
+  .field { @apply w-full border border-edge bg-white px-4 py-3 text-ink transition-colors focus:border-signal focus:outline-none; }
 
-  /* target lock drawn by the robot layer around what the drone follows */
-  .target-lock { will-change: transform; }
-  .target-lock i { position: absolute; width: 10px; height: 10px; border: 0 solid #FF6A13; }
-  .target-lock i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
-  .target-lock i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
-  .target-lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
-  .target-lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
-  /* centre cross shows only on the free reticle (square); range tag under the bottom-right corner */
-  .target-lock b { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 1px solid #FF6A13; transform: rotate(45deg); }
-  .target-lock > span {
-    position: absolute; right: 0; top: calc(100% + 4px); white-space: nowrap;
-    font: 500 10px/1 "IBM Plex Mono", monospace; letter-spacing: 0.06em; color: #8E989C;
-  }
-  .target-lock.locked > span { color: #FF6A13; }
-  .target-lock.on-el b { display: none; }
-  .target-lock.locked i { animation: lock-snap 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
-  @keyframes lock-snap { from { border-color: #fff; transform: scale(1.6); } }
-  /* waypoint dropped on click */
-  .wp-mark { width: 0; height: 0; }
-  .wp-mark::before, .wp-mark::after { content: ''; position: absolute; border: 1.5px solid #FF6A13; opacity: 0; }
-  .wp-mark::before { width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); }
-  .wp-mark::after { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
-  .wp-mark.go::before { animation: wp-drop 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
-  .wp-mark.go::after { animation: wp-ring 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
-  @keyframes wp-drop { 0% { opacity: 1; transform: rotate(45deg) scale(1.8); } 40% { opacity: 1; transform: rotate(45deg) scale(1); } 100% { opacity: 0; transform: rotate(45deg) scale(1); } }
-  @keyframes wp-ring { from { opacity: 0.8; transform: scale(0.2); } to { opacity: 0; transform: scale(1); } }
+  /* target marker of the cursor drone: four corners that close around links, buttons and cards */
+  .target i { position: absolute; width: 11px; height: 11px; border: 0 solid #FF6A13; }
+  .target i:nth-child(1) { left: 0; top: 0; border-width: 2.5px 0 0 2.5px; }
+  .target i:nth-child(2) { right: 0; top: 0; border-width: 2.5px 2.5px 0 0; }
+  .target i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2.5px 2.5px; }
+  .target i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2.5px 2.5px 0; }
 
-  .field { @apply w-full bg-ground border border-line px-4 py-3 text-ink focus:border-signal focus:outline-none transition-colors; }
-}
-
-/* First load only (html.boot, set in main.tsx): the hero powers up in sequence. Already-visible on slow loads. */
-@media (prefers-reduced-motion: no-preference) {
-  .boot [data-boot] {
-    animation: boot-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; /* no fill afterwards: clip-path would cut focus rings */
-    animation-delay: calc(var(--d, 0) * 90ms + 80ms);
+  /* finger-sized links on touch screens, without moving the layout */
+  @media (pointer: coarse) { .tap { min-height: 2.75rem; margin-block: -0.4rem; } }
+  /* phones held sideways: text and drone side by side */
+  @media (min-width: 600px) and (max-width: 1023px) and (max-height: 599px) {
+    .hero-stage { padding-top: 5rem; padding-bottom: 1rem; }
+    .hero-grid { grid-template-columns: 1fr 1fr; }
+    .hero-grid h1 { font-size: 2.6rem; }
+    .hero-stage .drone-film { max-width: none; }
+    .drone-film svg, .drone-film ul { display: none; }
   }
-  @keyframes boot-in {
-    from { opacity: 0; transform: translateY(14px); clip-path: inset(0 0 100% 0); }
-    to { opacity: 1; transform: none; clip-path: inset(0 0 -20% 0); }
+  .hero-stage { background: #E8EAEC; } /* flat on purpose: the drone frames carry this colour at their edges */
+  /* never taller than the window */
+  .drone-film { max-width: calc((100svh - 9rem) * 1.2); }
+  .film-layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
   }
-  /* waypoint reached: one ping on the rail marker */
-  .wp-ping { animation: wp-ping 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  @keyframes wp-ping {
-    from { opacity: 0.9; transform: rotate(45deg) scale(1); }
-    to { opacity: 0; transform: rotate(45deg) scale(3.2); }
+  /* the hero is held still while scrolling takes the drone apart: about 18 wheel steps, then 6 more to read the labels */
+  @media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+    .hero-pin { height: calc(100svh + 2400px); }
+    .hero-stage { position: sticky; top: 0; }
   }
 }
