@@ -1,14 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import { modest, reducedMotion } from './lib/device';
+import { reducedMotion, smallPictures } from './lib/device';
 import App from './App.tsx';
 import './index.css';
 
 const root = document.getElementById('root')!;
 const app = <StrictMode><App /></StrictMode>;
 // The page is already in index.html, prepared for a normal device: bring it to life in place. Other devices get their own version.
-const phone = Math.min(window.innerWidth, window.innerHeight) < 768 && window.devicePixelRatio < 1.8; // gets the small pictures, see DroneFilm.tsx
-if (root.firstElementChild && !modest() && !reducedMotion() && !phone) hydrateRoot(root, app);
+if (root.firstElementChild && !smallPictures() && !reducedMotion()) hydrateRoot(root, app);
 else createRoot(root).render(app);
 if (import.meta.env.DEV) setTimeout(() => document.getElementById('dev-css')?.remove(), 1000); // from here on the dev server keeps the styles up to date
 

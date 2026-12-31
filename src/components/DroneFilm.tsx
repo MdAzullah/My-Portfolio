@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BASE } from '../data/content';
 import anchors from '../data/droneAnchors.json';
-import { markLanded } from '../lib/heroLanded';
+import { heroLanded, markLanded } from '../lib/heroLanded';
 import { alphaVideo } from '../lib/alphaVideo';
 import { fetchVideo, loadVideo } from '../lib/loadVideo';
-import { modest, reducedMotion, verySlow } from '../lib/device';
+import { smallPictures, reducedMotion, verySlow } from '../lib/device';
 
 /**
  * Hero drone, rendered in Blender (Portfolio-3D/film2.py):
@@ -69,8 +69,17 @@ class Clip {
     return (this.started ??= this.fetchAll(lanes));
   }
   private async fetchAll(lanes: number) {
-    const order = [0, this.count - 1];
-    for (const step of [8, 4, 2, 1]) for (let i = 0; i < this.count; i += step) if (!order.includes(i)) order.push(i);
+    // every fourth picture during the flight, enough to start scrolling; the ones in between after the landing
+    const asked = new Set<number>();
+    for (const steps of [[8, 4], [2, 1]]) {
+      const order = steps[0] === 8 ? [0, this.count - 1] : [];
+      for (const step of steps) for (let i = 0; i < this.count; i += step) if (!asked.has(i) && !order.includes(i)) order.push(i);
+      order.forEach((i) => asked.add(i));
+      await this.fetchThese(order, lanes);
+      await heroLanded;
+    }
+  }
+  private async fetchThese(order: number[], lanes: number) {
     await Promise.all(Array.from({ length: lanes }, async () => {
       for (let i = order.shift(); i !== undefined && !this.signal.aborted; i = order.shift()) {
         try {
@@ -121,7 +130,7 @@ class Clip {
 
 const DroneFilm = () => {
   const [still] = useState(wantsStill);
-  const [size] = useState(() => (typeof window !== 'undefined' && (modest() || (Math.min(window.innerWidth, window.innerHeight) < 768 && window.devicePixelRatio < 1.8)) ? 'sm' : 'lg'));
+  const [size] = useState(() => (smallPictures() ? 'sm' : 'lg'));
   const dir = `${BASE}drone/${size}`;
   const box = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);

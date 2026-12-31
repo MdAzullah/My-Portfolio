@@ -73,7 +73,7 @@ const Skills = () => {
           if (carriage.current) carriage.current.parentElement!.style.opacity = '1';
         }
       }).catch(() => {});
-    }, { rootMargin: '4000px' });
+    }, { rootMargin: '2500px' });
     io.observe(el);
     return () => {
       gone.abort();

@@ -10,3 +10,5 @@ export const verySlow = () => !!net()?.saveData || /2g$/.test(net()?.effectiveTy
  */
 export const modest = () => !node && (verySlow() || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 2);
 export const reducedMotion = () => !node && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Drone pictures: the small set only where it is as sharp as the big one (small screen with few pixels) or on a weak device. Same rule in index.html. */
+export const smallPictures = () => !node && (modest() || ((window.innerWidth < 768 || window.innerHeight < 500) && window.devicePixelRatio < 1.8));

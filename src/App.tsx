@@ -8,6 +8,7 @@ import Projects from './components/Projects';
 import Contact from './components/Contact';
 import { profile, SECTIONS } from './data/content';
 import { heroLanded } from './lib/heroLanded';
+import { drawLowerPart } from './lib/lowerPart';
 import { modest } from './lib/device';
 import { useActiveSection } from './hooks/useActiveSection';
 
@@ -28,6 +29,7 @@ function App() {
   // it follows the mouse, or the finger on touch screens; it loads after the big drone has landed
   const [canFly, setCanFly] = useState(false);
   const [off, setOff] = useState(stored);
+  useEffect(drawLowerPart, []);
   useEffect(() => {
     if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches || modest()) return;
     let here = true;
@@ -49,11 +51,12 @@ function App() {
       <Header active={active} drone={canFly ? { off, toggle } : null} />
       <main id="main">
         <Hero />
-        <About />
-        <Projects />
-        <Experience />
-        <Skills />
-        <Contact />
+        {/* each in its own Suspense: React brings them to life one at a time, after the top */}
+        <Suspense><About /></Suspense>
+        <Suspense><Projects /></Suspense>
+        <Suspense><Experience /></Suspense>
+        <Suspense><Skills /></Suspense>
+        <Suspense><Contact /></Suspense>
       </main>
       <footer className="bg-ink px-5 py-10 text-sm text-ground/70 md:px-10">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4">

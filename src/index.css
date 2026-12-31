@@ -63,6 +63,12 @@
     .hero-grid h1 ~ ul { margin-top: 0.5rem; }
     .drone-film svg, .drone-film ul { display: none; }
   }
+  /* sections below the first screen: not laid out or painted until lowerPart.ts says so. --h: their usual height, so the scrollbar is right */
+  .top-first .later:not([data-drawn]) { content-visibility: auto; contain-intrinsic-size: auto var(--h, 1200px); }
+  #about { --h: 1163px; } #projects { --h: 3607px; } #experience { --h: 1690px; } #skills { --h: 1248px; } #contact { --h: 1079px; }
+  @media (min-width: 768px) { #about { --h: 903px; } #projects { --h: 2241px; } #experience { --h: 1408px; } #skills { --h: 1236px; } }
+  @media (min-width: 1024px) { #about { --h: 880px; } #projects { --h: 1656px; } #experience { --h: 1349px; } #skills { --h: 820px; } #contact { --h: 822px; } }
+
   .hero-stage { background: #E8EAEC; overflow: clip; } /* flat on purpose: the drone frames carry this colour at their edges */
   /* never taller than the window */
   .drone-film { max-width: calc((100svh - 9rem) * 1.2); }
