@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BASE } from '../data/content';
+import { droneParts, type PartId } from '../data/droneParts';
+import PartDetails from './PartDetails';
 import anchors from '../data/droneAnchors.json';
 import { heroLanded, markLanded } from '../lib/heroLanded';
 import { alphaVideo } from '../lib/alphaVideo';
@@ -21,17 +23,24 @@ const ANAT = 110;
 const PATIENCE = 11000; // ms: after this the drone is shown standing on the pad instead of an empty pad
 const AHEAD = 10; // frames decoded in advance; decoded frames are large, so only a few are kept
 
-/** at: frame of the anatomy where the part has clearly come off. x/y: label position in percent of the picture. */
-const LABELS = [
-  { part: 'gps', name: 'RTK GPS', note: 'Survey-grade position', at: 30, x: 100, y: 5, right: true },
-  { part: 'fc', name: 'Flight controller', note: 'ArduPilot firmware', at: 40, x: 100, y: 17, right: true },
-  { part: 'companion', name: 'Companion computer', note: 'ROS 2', at: 50, x: 100, y: 29, right: true },
-  { part: 'motor', name: 'Motors', note: 'Thrust and attitude', at: 88, x: 0, y: 24, right: false },
-  { part: 'battery', name: 'Power', note: 'Battery and distribution', at: 60, x: 0, y: 72, right: false },
-  { part: 'camera', name: 'Camera', note: 'Stabilised gimbal', at: 70, x: 100, y: 72, right: true },
-] as const;
-type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }>; stop: () => void };
 const track = anchors as Record<string, number[][]>;
+
+/** at: frame of the anatomy where the part has clearly come off. x/y: label position in percent of the picture. Texts: data/droneParts.ts. */
+const PLACES = {
+  gps: { at: 30, x: 100, y: 5, right: true },
+  fc: { at: 40, x: 100, y: 17, right: true },
+  companion: { at: 50, x: 100, y: 29, right: true },
+  motor: { at: 88, x: 0, y: 24, right: false },
+  battery: { at: 60, x: 0, y: 72, right: false },
+  camera: { at: 70, x: 100, y: 72, right: true },
+};
+const LABELS = droneParts.map((p) => ({ part: p.id, name: p.name, note: p.note, film: p.film, ...PLACES[p.id] }));
+/** Middle of the part itself, seen from the point its line leads to (percent of the picture). */
+const middle = (l: (typeof LABELS)[number]) => {
+  const end = track[l.part][ANAT - 1];
+  return [l.film[0] - end[0], l.film[1] - end[1]];
+};
+type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }>; stop: () => void };
 
 /** The robots' files go before the bulk of the take-apart pictures; never waits longer than 6 s. */
 const robotsLoaded = () => (modest() ? Promise.resolve() : Promise.race([prepareRobots(), new Promise<void>((r) => setTimeout(r, 6000))]));
@@ -144,24 +153,41 @@ const DroneFilm = () => {
   const hint = useRef<HTMLParagraphElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLParagraphElement>(null);
+  const placed = useRef(0); // anatomy picture on screen now
+  const [open, setOpen] = useState<PartId | null>(null); // part shown large
+
+  /** Where a part is on the screen now; null while it is still inside the drone or out of view. */
+  const whereIs = useCallback((id: PartId) => {
+    const r = box.current?.getBoundingClientRect();
+    const l = LABELS.find((q) => q.part === id)!;
+    if (!r || placed.current < l.at || r.bottom < 0 || r.top > window.innerHeight) return null;
+    const [x, y] = track[id][Math.round(placed.current)];
+    const [dx, dy] = middle(l);
+    return { x: r.left + ((x + dx) / 100) * r.width, y: r.top + ((y + dy) / 100) * r.height, w: (l.film[2] / 100) * r.width, h: (l.film[3] / 100) * r.height };
+  }, []);
 
   useEffect(() => {
     const root = box.current;
     const cv = main.current;
     const pl = plane.current;
     if (!root || !cv || !pl) return;
-    const parts = LABELS.map((l) => ({ l, li: root.querySelector<HTMLElement>(`[data-part="${l.part}"]`)!, line: root.querySelector<SVGGElement>(`[data-lead="${l.part}"]`)! }));
+    const parts = LABELS.map((l) => ({ l, li: root.querySelector<HTMLElement>(`[data-part="${l.part}"]`)!, line: root.querySelector<SVGGElement>(`[data-lead="${l.part}"]`)!, hit: root.querySelector<HTMLElement>(`[data-hit="${l.part}"]`)!, mid: middle(l) }));
     const place = (f: number) => {
       const i = Math.min(ANAT - 2, Math.floor(f));
       const k = f - i;
-      for (const { l, li, line } of parts) {
+      placed.current = f;
+      for (const { l, li, line, hit, mid } of parts) {
         const [a, b] = [track[l.part][i], track[l.part][i + 1]];
         const o = clamp((f - l.at) / 8);
         li.style.opacity = line.style.opacity = String(o);
+        li.style.visibility = hit.style.visibility = o > 0.3 ? 'visible' : 'hidden'; // also keeps them out of the Tab order
         li.style.transform = `translateX(${(1 - smooth(o)) * (l.right ? 14 : -14)}px)`;
         if (f < l.at) continue; // not visible yet
         const x = `${a[0] + (b[0] - a[0]) * k}%`;
         const y = `${a[1] + (b[1] - a[1]) * k}%`;
+        hit.style.left = `${a[0] + (b[0] - a[0]) * k + mid[0]}%`;
+        hit.style.top = `${a[1] + (b[1] - a[1]) * k + mid[1]}%`;
         for (const s of line.children) {
           if (s.tagName === 'text') {
             s.setAttribute('x', x);
@@ -177,11 +203,19 @@ const DroneFilm = () => {
       }
     };
     let partsOff = -1;
+    let closeUps = false;
     /** Rail under the picture: how far apart it is, and how many labelled parts are off. */
     const progress = (f: number) => {
       rail.current?.style.setProperty('--p', String(f / (ANAT - 1)));
       const n = LABELS.filter((l) => f >= l.at).length;
-      if (n !== partsOff && count.current) count.current.textContent = `${(partsOff = n)}/${LABELS.length} parts`;
+      if (n !== partsOff && count.current) {
+        count.current.textContent = `${(partsOff = n)}/${LABELS.length} parts`;
+        if (tip.current) tip.current.style.opacity = n ? '1' : '0';
+        if (n === 1 && !closeUps) {
+          closeUps = true; // first picture of each close-up, so a click opens it at once
+          for (const p of droneParts) new Image().src = `${BASE}drone/parts/${p.id}/00.webp`;
+        }
+      }
     };
     if (still) {
       place(ANAT - 1);
@@ -399,7 +433,7 @@ const DroneFilm = () => {
         <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" {...{ fetchpriority: 'high' }} />
         {!still && <img ref={shade} src={`${dir}/plates/001.webp`} alt="" className="film-layer opacity-0" />}
         <canvas ref={main} aria-hidden className="film-layer" />
-        <svg className="absolute inset-0 size-full" aria-hidden>
+        <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden>
           {LABELS.map((l, i) => (
             <g key={l.part} data-lead={l.part} style={{ opacity: 0 }}>
               {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 27 : l.x + (l.part === 'motor' ? 9 : 23)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} className="hidden md:block" />)}
@@ -411,17 +445,22 @@ const DroneFilm = () => {
         <ul className="film-parts absolute inset-x-0 top-full mt-14 grid grid-cols-2 gap-x-4 gap-y-3 md:static md:mt-0 md:block">
           {LABELS.map((l, i) => (
             <li key={l.part} data-part={l.part} className={`relative pl-7 md:absolute md:pl-0 ${l.right ? 'md:right-0 md:text-right' : 'md:left-0'}`} style={{ '--y': `${l.y}%`, opacity: 0 } as CSSProperties}>
+              <button type="button" onClick={() => setOpen(l.part)} aria-haspopup="dialog" className="part-label text-left md:[text-align:inherit]">
               <span aria-hidden className="absolute left-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-safety text-xs font-bold md:hidden">{i + 1}</span>
               <span className="block text-[0.95rem] font-semibold leading-tight tracking-[-0.02em] md:text-base">{l.name}</span>
               <span className="block text-sm leading-tight text-mute">{l.note}</span>
+              </button>
             </li>
           ))}
         </ul>
+        {/* the parts themselves; the labels above do the same for keyboard and screen reader */}
+        {LABELS.map((l) => <button key={l.part} type="button" tabIndex={-1} aria-hidden data-hit={l.part} onClick={() => setOpen(l.part)} className="part-hit" style={{ width: `${l.film[2] + 1}%`, height: `${l.film[3] + 1}%` }} />)}
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
       {!still && (
         <div className="relative mx-auto mt-2 max-w-[22rem] pt-6">
           <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
+          <p ref={tip} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Select a part to see it up close</p>
           <div ref={rail} aria-hidden className="anat-rail flex items-center gap-3 text-xs text-mute">
             <span>Assembled</span>
             <span className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-line">
@@ -433,6 +472,7 @@ const DroneFilm = () => {
         </div>
       )}
       </div>
+      {open && <PartDetails id={open} from={whereIs} onPick={setOpen} onClose={() => setOpen(null)} />}
     </div>
   );
 };
