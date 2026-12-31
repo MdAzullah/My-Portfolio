@@ -22,6 +22,7 @@ function follow(from: Point, to: Point, dock: HTMLElement, plate: HTMLElement) {
   // a plate taller than the screen: keep some space above, the hand comes down there
   const way = seen ? 0 : r.top - Math.max(middle, Math.min(HEAD + 90, window.innerHeight * 0.3));
   const start = window.scrollY;
+  const end = Math.round(start + way);
   const across = Math.abs(to.x - from.x) > Math.abs(to.y - from.y);
   let k = 0;
   let on = Math.abs(way) > 4;
@@ -31,10 +32,14 @@ function follow(from: Point, to: Point, dock: HTMLElement, plate: HTMLElement) {
   };
   if (on) for (const type of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(type, stop, { passive: true }); // the visitor takes over
   return {
+    /** Returns how far the browser's rounding put the page from where it should be. */
     move(p: Point) {
-      if (!on) return;
+      if (!on) return 0;
       k = Math.max(k, Math.min(1, across ? (p.x - from.x) / (to.x - from.x) : (p.y - from.y) / (to.y - from.y)));
-      window.scrollTo({ top: start + way * k, behavior: 'instant' });
+      const want = start + (end - start) * k;
+      window.scrollTo({ top: Math.round(want), behavior: 'instant' });
+      const off = window.scrollY - want;
+      return Math.abs(off) < 2 ? off : 0; // more: the page has reached its end
     },
     stop,
   };
@@ -74,7 +79,7 @@ const Skills = () => {
     const gone = new AbortController();
     /** Phones and tablets: puts rail, platform and the still picture of the arm in place, and tells the live arm where to stand. */
     const placeLift = () => {
-      const c = cv.getBoundingClientRect();
+      const c = cv.parentElement!.getBoundingClientRect();
       const r = stand.current!.getBoundingClientRect();
       const box = el.querySelector('li')!.getBoundingClientRect();
       const x = Math.min(r.left + r.width * 0.68, r.left + 190) - c.left;
@@ -104,7 +109,7 @@ const Skills = () => {
       if (!e.isIntersecting) return;
       io.disconnect();
       import('../robots/Arm').then(({ createArm }) => createArm(cv, () => {
-        const c = cv.getBoundingClientRect();
+        const c = cv.parentElement!.getBoundingClientRect();
         const r = stand.current!.getBoundingClientRect();
         if (!wide()) return placeLift();
         return { x: r.left + r.width / 2 - c.left, y: r.bottom - c.top - 26 };
@@ -159,7 +164,7 @@ const Skills = () => {
       if (!wide()) dock.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
-    const c = cv.getBoundingClientRect();
+    const c = cv.parentElement!.getBoundingClientRect();
     const top = (el: HTMLElement) => {
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2 - c.left, y: r.top - c.top };
@@ -177,9 +182,10 @@ const Skills = () => {
         setHeld(i);
       },
       onMove: (p) => {
-        ghostAt.current = { ...p, w };
+        const off = trip?.move(p) ?? 0;
+        ghostAt.current = { x: p.x, y: p.y + off, w };
         placeGhost();
-        trip?.move(p);
+        return off;
       },
       onDrop: () => {
         trip?.stop();
@@ -246,7 +252,7 @@ const Skills = () => {
               <span className={`${BOX} bg-ink text-ground shadow-[0_18px_30px_-12px_rgba(20,25,28,0.55)]`}>{skills[held].name}</span>
             </div>
           )}
-          <canvas ref={canvas} className="absolute inset-0 size-full opacity-0 lg:transition-opacity lg:duration-700" />
+          <canvas ref={canvas} className="absolute left-0 top-0 size-full opacity-0 will-change-transform lg:transition-opacity lg:duration-700" />
         </div>
       </div>
     </Section>
