@@ -73,7 +73,7 @@ const CursorDrone = () => {
       const H = window.innerHeight;
       // stay on screen: hover on the other side of the cursor near the right and top edges
       const gx = m.on ? m.x + (m.x + OFF.x + 70 > W ? -OFF.x : OFF.x) : W - (SMALL ? 42 : TOUCH ? 56 : 80);
-      const gy = m.on ? (m.y + OFF.y < 110 ? m.y + 88 : m.y + OFF.y) : H - (SMALL ? 40 : TOUCH ? 64 : 90);
+      const gy = m.on ? (m.y + OFF.y < 110 ? m.y + 88 : m.y + OFF.y) : H - (window.innerWidth < 768 ? 116 : TOUCH ? 64 : 90);
       const bob = Math.sin(now / 620) * 5;
       const ax = (gx - p.x) * 26 - p.vx * 8.6;
       const ay = (gy + bob - p.y) * 26 - p.vy * 8.6;

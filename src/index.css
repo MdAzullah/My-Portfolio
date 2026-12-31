@@ -1,10 +1,4 @@
-@import '@fontsource/barlow/latin-400.css';
-@import '@fontsource/barlow/latin-500.css';
-@import '@fontsource/barlow/latin-600.css';
-/* the heading font, Barlow Condensed, is put into the page itself by vite.config.ts */
-/* until Barlow has arrived: Arial made as wide and as tall as Barlow, so nothing moves when it changes */
-@font-face { font-family: 'Barlow Fallback'; src: local('Arial'), local('Roboto'), local('Helvetica'); size-adjust: 97%; ascent-override: 103%; descent-override: 20.6%; line-gap-override: 0%; }
-
+/* the font, Geist, is put into the page itself by vite.config.ts */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,7 +6,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 6rem;
+    scroll-padding-top: 4rem;
     color-scheme: light;
     scrollbar-color: #9AA5AA #E8EBEC;
   }
@@ -31,10 +25,29 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 px-5 py-3 font-display text-lg font-semibold uppercase tracking-wide transition-colors; }
+  .btn { @apply inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-base font-semibold tracking-[-0.015em] transition-colors md:h-14 md:px-7 md:text-lg; }
   .btn-primary { @apply btn bg-safety text-ink hover:bg-[#ff8442]; }
-  .btn-secondary { @apply btn border border-ink/40 text-ink hover:border-ink hover:bg-ink hover:text-ground; }
-  .field { @apply w-full border border-edge bg-white px-4 py-3 text-ink transition-colors focus:border-signal focus:outline-none; }
+  .btn-secondary { @apply btn bg-ink text-white hover:bg-[#2A3237]; }
+  .field { @apply w-full rounded-2xl border border-transparent bg-ground px-4 py-3 text-ink transition-colors hover:border-edge focus:border-signal focus:bg-white focus:outline-none; }
+  .chip { @apply rounded-full bg-ground px-3 py-1 text-sm text-ink/80; }
+  .float { box-shadow: 0 1px 2px rgba(20, 25, 28, 0.06), 0 14px 34px -18px rgba(20, 25, 28, 0.35); }
+  body:has(.field:focus) .tabbar { display: none; } /* phones: room for the keyboard */
+  /* round corners drawn over the film in the card's white: cutting them out of a playing video makes scrolling stutter */
+  .film-frame { position: relative; overflow: hidden; }
+  .film-frame::after { content: ''; position: absolute; inset: 0; border-radius: 1.3rem; box-shadow: 0 0 0 1.3rem #fff; pointer-events: none; }
+  @media (hover: hover) {
+    .card { transition: box-shadow 0.35s; }
+    .card:hover { box-shadow: 0 30px 60px -34px rgba(20, 25, 28, 0.4); }
+    .card video { transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .card:hover video { transform: scale(1.03); }
+  }
+  /* cards rise a little as they enter the screen; the browser runs this by itself, without code */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+    }
+  }
+  @keyframes rise { from { opacity: 0.35; transform: translateY(2.5rem); } }
 
   /* target marker of the cursor drone: four corners that close around links, buttons and cards */
   .target i { position: absolute; width: 11px; height: 11px; border: 0 solid #FF6A13; }
@@ -53,25 +66,35 @@
   @media (min-width: 600px) and (max-width: 1023px) and (max-height: 599px) {
     .hero-stage { padding-top: 5rem; padding-bottom: 1rem; }
     .hero-grid { grid-template-columns: 1fr 1fr; }
-    .hero-grid h1 { font-size: 2.6rem; }
-    .hero-stage .drone-film { max-width: none; }
-    .hero-grid h1 + p { margin-top: 0.5rem; font-size: 1.25rem; }
-    .hero-grid h1 ~ p:nth-of-type(2) { display: none; } /* the same line is in About */
-    .hero-grid h1 ~ p:nth-of-type(3) { margin-top: 0.5rem; font-size: 0.95rem; line-height: 1.45; }
-    .hero-grid h1 ~ div { margin-top: 0.75rem; }
-    .hero-grid h1 ~ div .btn-primary, .hero-grid h1 ~ div .btn-secondary { padding-block: 0.5rem; }
-    .hero-grid h1 ~ ul { margin-top: 0.5rem; }
+    /* !important: tighter than the tablet sizes these widths would otherwise get */
+    .hero-stage { padding-top: 4.9rem !important; padding-bottom: 0.75rem !important; }
+    .hero-grid h1 { margin-top: 0.5rem !important; font-size: 2.3rem; white-space: nowrap; }
+    .hero-role { padding-block: 0.25rem !important; font-size: 0.8rem !important; }
+    .hero-study { display: none; } /* the same line is in About */
+    .hero-intro { margin-top: 0.5rem !important; font-size: 0.9rem !important; line-height: 1.4 !important; }
+    .hero-actions { margin-top: 0.6rem !important; }
+    .hero-actions a { height: 2.5rem; padding-inline: 1.1rem; font-size: 0.9rem; }
+    .hero-links { margin-top: 0.5rem !important; }
+    .hero-links a { height: 2.4rem; font-size: 0.8rem; }
     .drone-film svg, .drone-film ul { display: none; }
   }
-  /* sections below the first screen: not laid out or painted until lowerPart.ts says so. --h: their usual height, so the scrollbar is right */
+  /* sections below the first screen: not laid out or painted until lowerPart.ts says so. --h: their usual height without padding, so the scrollbar is right */
   .top-first .later:not([data-drawn]) { content-visibility: auto; contain-intrinsic-size: auto var(--h, 1200px); }
-  #about { --h: 1163px; } #projects { --h: 3607px; } #experience { --h: 1690px; } #skills { --h: 1248px; } #contact { --h: 1079px; }
-  @media (min-width: 768px) { #about { --h: 903px; } #projects { --h: 2241px; } #experience { --h: 1408px; } #skills { --h: 1236px; } }
-  @media (min-width: 1024px) { #about { --h: 880px; } #projects { --h: 1656px; } #experience { --h: 1349px; } #skills { --h: 820px; } #contact { --h: 822px; } }
+  #about { --h: 1321px; } #projects { --h: 3669px; } #experience { --h: 1809px; } #skills { --h: 1136px; } #contact { --h: 1044px; }
+  @media (min-width: 768px) { #about { --h: 1391px; } #projects { --h: 2651px; } #experience { --h: 1311px; } #contact { --h: 1038px; } }
+  @media (min-width: 1024px) { #about { --h: 1096px; } #projects { --h: 2054px; } #experience { --h: 991px; } #skills { --h: 616px; } #contact { --h: 599px; } }
 
   .hero-stage { background: #E8EAEC; overflow: clip; } /* flat on purpose: the drone frames carry this colour at their edges */
   /* never taller than the window */
   .drone-film { max-width: calc((100svh - 9rem) * 1.2); }
+  /* low laptop windows: everything of the first screen fits, progress line included */
+  @media (min-width: 1024px) and (max-height: 820px) {
+    .hero-stage { padding-top: 5.25rem !important; padding-bottom: 1.25rem !important; }
+    .drone-film { max-width: calc((100svh - 11.25rem) * 1.2) !important; }
+    .hero-grid h1 { margin-top: 1rem !important; font-size: clamp(3rem, 5.6vw, 5.4rem) !important; }
+    .hero-intro { margin-top: 1.1rem !important; font-size: 1.1rem !important; }
+    .hero-actions { margin-top: 1.4rem !important; }
+  }
   .film-layer {
     position: absolute; inset: 0; width: 100%; height: 100%;
     /* the render's own backdrop fades into the page: no visible rectangle around the drone */
@@ -85,15 +108,16 @@
   /* phones and tablets: the drone stays on screen while scrolling takes it apart, its part names below it */
   @media (max-width: 1023px) and (min-height: 600px) and (prefers-reduced-motion: no-preference), (max-width: 599px) and (min-height: 440px) and (prefers-reduced-motion: no-preference) {
     .film-track::after { content: ''; display: block; height: 1500px; }
-    .film-hold { position: sticky; top: max(6.5rem, calc(50svh - 45vw - 5rem)); }
+    .film-hold { position: sticky; top: max(5rem, calc(50svh - 45vw - 6rem)); }
   }
+  @media (max-width: 359px) { .hero-actions a { padding-inline: 0.9rem; font-size: 0.9rem; } }
   @media (max-width: 767px) {
     .film-hold { padding-bottom: 11.5rem; }
     .film-track { margin-top: -3rem; } /* the top of the picture is empty: more of the drone fits on the first screen */
   }
   /* short phones: smaller, so the drone and its part names fit together */
-  @media (max-width: 599px) and (max-height: 640px) {
-    .drone-film { max-width: calc((100svh - 19rem) * 1.2); }
+  @media (max-width: 599px) and (max-height: 720px) {
+    .drone-film { max-width: calc((100svh - 23rem) * 1.2); }
     .film-parts { width: calc(100vw - 2.5rem); margin-left: calc((100% - 100vw + 2.5rem) / 2); row-gap: 0.35rem !important; }
     .film-parts li > span:not([aria-hidden]) { font-size: 0.8rem; line-height: 1.2; }
   }

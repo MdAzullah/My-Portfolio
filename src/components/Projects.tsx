@@ -4,28 +4,31 @@ import { projects, type Project } from '../data/content';
 import LoopVideo from './LoopVideo';
 import Section from './Section';
 
-/** `wide`: on tablets, where cards stand two in a row, the first of three lies across both columns. */
-const Card = ({ p, compact, wide }: { p: Project; compact?: boolean; wide?: boolean }) => {
+const SPAN = { large: 'sm:col-span-6 sm:flex-row', half: 'sm:col-span-3', third: 'sm:col-span-3 lg:col-span-2', first: 'sm:col-span-6 lg:col-span-2' } as const;
+
+/** `large`: the first project lies across the whole width, film beside text. */
+const Card = ({ p, size }: { p: Project; size: keyof typeof SPAN }) => {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  const large = size === 'large';
   return (
-    <article id={`project-${p.id}`} data-lock className={`flex flex-col bg-ground ${wide ? 'sm:max-lg:col-span-2 sm:max-lg:flex-row' : ''}`}>
-      {p.media && <div className={`bg-[#DDE3E5] ${wide ? 'sm:max-lg:flex sm:max-lg:w-1/2 sm:max-lg:shrink-0 sm:max-lg:items-center' : ''}`}><LoopVideo name={p.media} alt={p.mediaAlt ?? ''} /></div>}
-      <div className="flex min-w-0 flex-1 flex-col p-5 md:p-6">
-        <p className="text-sm text-mute">
+    <article id={`project-${p.id}`} data-lock className={`card rise group flex flex-col rounded-card bg-white p-2 ${SPAN[size]}`}>
+      {p.media && <div className={`film-frame bg-[#DDE3E5] ${large ? 'sm:flex sm:w-[46%] sm:shrink-0 sm:[&_video]:absolute sm:[&_video]:inset-0 sm:[&_video]:aspect-auto sm:[&_video]:h-full' : ''}`}><LoopVideo name={p.media} alt={p.mediaAlt ?? ''} /></div>}
+      <div className={`flex min-w-0 flex-1 flex-col p-4 pt-5 md:p-6 ${large ? 'lg:p-10' : ''}`}>
+        <p className="text-sm font-medium text-mute">
           {p.category}
           {p.context && <> · {p.context}</>}
         </p>
-        <h3 className={`mt-1 font-display font-semibold uppercase leading-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>{p.title}</h3>
-        <p className="mt-3 leading-relaxed text-ink/85">{p.summary}</p>
+        <h3 className={`mt-2 font-semibold leading-[1.05] tracking-[-0.04em] ${large ? 'text-4xl lg:text-6xl' : size === 'half' ? 'text-3xl lg:text-4xl' : 'text-2xl'}`}>{p.title}</h3>
+        <p className={`mt-3 leading-relaxed text-ink/80 ${large ? 'lg:mt-5 lg:text-xl lg:leading-relaxed' : ''}`}>{p.summary}</p>
         {p.result && (
           <p className="mt-4 flex gap-3 text-[0.95rem] leading-relaxed text-ink">
-            <span aria-hidden className="mt-2 size-1.5 shrink-0 bg-signal" />
+            <span aria-hidden className="mt-2 size-2 shrink-0 rounded-full bg-safety" />
             <span>{p.result}</span>
           </p>
         )}
-        <ul className="mt-5 flex flex-wrap gap-2" aria-label="Technologies">
-          {p.tech.map((t) => <li key={t} className="border border-line px-2 py-0.5 text-sm text-mute">{t}</li>)}
+        <ul className="mt-5 flex flex-wrap gap-1.5" aria-label="Technologies">
+          {p.tech.map((t) => <li key={t} className="chip">{t}</li>)}
         </ul>
         <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
           <div id={detailsId} className="overflow-hidden" aria-hidden={!open}>
@@ -35,42 +38,40 @@ const Card = ({ p, compact, wide }: { p: Project; compact?: boolean; wide?: bool
             </dl>
           </div>
         </div>
-        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-6">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen(!open)}
-            className="tap inline-flex items-center gap-1.5 font-display text-lg font-semibold uppercase tracking-wide text-ink hover:text-signal"
-          >
-            {open ? 'Hide details' : 'Details'}
-            <ChevronDown className={`size-4 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} aria-hidden />
-            <span className="sr-only"> for {p.title}</span>
-          </button>
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-6">
           {p.github && (
-            <a href={p.github} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 font-display text-lg font-semibold uppercase tracking-wide text-mute hover:text-signal">
+            <a href={p.github} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-[0.95rem] font-medium text-white transition-colors hover:bg-safety hover:text-ink">
               <Github className="size-4" aria-hidden /> Code
               <ArrowUpRight className="size-4" aria-hidden />
               <span className="sr-only"> for {p.title} on GitHub</span>
             </a>
           )}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen(!open)}
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ground px-4 text-[0.95rem] font-medium text-ink transition-colors hover:bg-line"
+          >
+            {open ? 'Hide details' : 'Details'}
+            <ChevronDown className={`size-4 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} aria-hidden />
+            <span className="sr-only"> for {p.title}</span>
+          </button>
         </div>
       </div>
     </article>
   );
 };
 
-const Projects = () => {
-  return (
-  <Section id="projects" title="Projects" tone="panel">
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {projects.filter((p) => p.featured).map((p, i) => <Card key={p.id} p={p} wide={i === 0} />)}
+const Projects = () => (
+  <Section id="projects" title="Projects">
+    <div className="grid gap-3 sm:grid-cols-6 md:gap-4">
+      {projects.filter((p) => p.featured).map((p, i) => <Card key={p.id} p={p} size={i === 0 ? 'large' : 'half'} />)}
     </div>
-    <h3 className="mt-16 mb-6 font-display text-2xl font-semibold uppercase tracking-wide">More projects</h3>
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {projects.filter((p) => !p.featured).map((p, i) => <Card key={p.id} p={p} compact wide={i === 0} />)}
+    <h3 className="mb-6 mt-14 text-3xl font-semibold tracking-[-0.04em] md:mt-20">More projects</h3>
+    <div className="grid gap-3 sm:grid-cols-6 md:gap-4">
+      {projects.filter((p) => !p.featured).map((p, i) => <Card key={p.id} p={p} size={i === 0 ? 'first' : 'third'} />)}
     </div>
   </Section>
-  );
-};
+);
 export default Projects;

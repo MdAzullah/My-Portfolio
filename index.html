@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" />
     <script>
       // Draw the top first and the sections below later (src/lib/lowerPart.ts), unless the page opens further down.
       (function () {
@@ -12,6 +11,8 @@
         try { y = +sessionStorage.getItem('y') || 0; } catch (e) { /* storage blocked */ }
         var again = (performance.getEntriesByType('navigation')[0] || {}).type !== 'navigate';
         if (location.hash.length < 2 && !(again && y > 200)) document.documentElement.classList.add('top-first');
+        // a menu link used before the app is ready: real heights at once, so it stops at the right place
+        addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href^="#"]')) document.documentElement.classList.remove('top-first'); }, true);
         addEventListener('pagehide', function () { try { sessionStorage.setItem('y', String(scrollY)); } catch (e) { /* storage blocked */ } });
       })();
     </script>
