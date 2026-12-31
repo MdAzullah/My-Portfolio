@@ -1,3 +1,4 @@
+import { ArrowUp } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Header from './components/Header';
 import Hero from './components/Hero';
@@ -58,10 +59,10 @@ function App() {
         <Suspense><Skills /></Suspense>
         <Suspense><Contact /></Suspense>
       </main>
-      <footer className="bg-ink px-5 py-10 text-sm text-ground/70 md:px-10">
-        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4">
+      <footer className="px-4 pb-28 pt-6 text-sm text-mute sm:px-6 md:px-10 md:pb-10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <span>© {new Date().getFullYear()} {profile.name}</span>
-          <a href="#home" className="-my-2 inline-block py-2 hover:text-ground">Back to top</a>
+          <a href="#home" className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 font-medium text-ink hover:text-signal">Back to top <ArrowUp className="size-4" aria-hidden /></a>
         </div>
       </footer>
       {canFly && !off && <Suspense fallback={null}><CursorDrone /></Suspense>}

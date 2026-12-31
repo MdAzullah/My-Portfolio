@@ -14,11 +14,8 @@ export default {
         signal: '#B53A06', // the same orange, dark enough to read as text
         ok: '#1B7A4B',
       },
-      fontFamily: {
-        // narrow fallbacks keep headings from overflowing while the web font is still loading
-        display: ['"Barlow Condensed"', '"Roboto Condensed"', '"Arial Narrow"', 'sans-serif-condensed', 'sans-serif'],
-        body: ['Barlow', '"Barlow Fallback"', 'system-ui', 'sans-serif'],
-      },
+      fontFamily: { body: ['Geist', 'system-ui', 'sans-serif'] },
+      borderRadius: { card: '1.75rem' },
     },
   },
   plugins: [],

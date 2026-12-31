@@ -261,7 +261,9 @@ const DroneFilm = () => {
       last = now;
       const hurry = window.scrollY - below > 40 + below ? 2.4 : 1; // already scrolling: land quickly
       if (stage === 'wait') {
-        if (window.scrollY > window.innerHeight * 0.6 + below || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
+        if (!seen && window.scrollY < window.innerHeight * 0.6) {
+          /* the pad is mostly below the edge or behind the phone menu: fly when it can be seen */
+        } else if (window.scrollY > window.innerHeight * 0.6 + below || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
         else if (flight === 'ready') {
           // start just outside the edge of the window
           const r = root.getBoundingClientRect();
@@ -365,18 +367,18 @@ const DroneFilm = () => {
     }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
-      if (visible && !seen) {
+      if (e.intersectionRatio >= 0.35 && !seen) {
         seen = true;
         below = window.scrollY;
       }
-      if (!visible && !seen && window.scrollY < 40) {
+      if (!seen && window.scrollY < 40) {
         markLanded(); // short screen: the pad is below the edge. The flight waits until it is scrolled into view, the robots do not
       } else if (!visible && stage !== 'scroll') {
         land.pause();
         settle(); // left before the landing, e.g. through the menu: the robots further down must not wait for it
       }
       if (visible && !raf) raf = requestAnimationFrame(tick);
-    });
+    }, { threshold: [0, 0.35], rootMargin: window.innerWidth < 768 ? '0px 0px -76px' : '0px' });
     io.observe(root);
     place(0);
     return () => {
@@ -400,7 +402,7 @@ const DroneFilm = () => {
         <svg className="absolute inset-0 size-full" aria-hidden>
           {LABELS.map((l, i) => (
             <g key={l.part} data-lead={l.part} style={{ opacity: 0 }}>
-              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} className="hidden md:block" />)}
+              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 27 : l.x + (l.part === 'motor' ? 9 : 23)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} className="hidden md:block" />)}
               <circle className="[r:8.5px] md:[r:3.5px]" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
               <text className="md:hidden" textAnchor="middle" dy="4" fontSize="12" fontWeight="700" fill="#14191C">{i + 1}</text>
             </g>
@@ -410,7 +412,7 @@ const DroneFilm = () => {
           {LABELS.map((l, i) => (
             <li key={l.part} data-part={l.part} className={`relative pl-7 md:absolute md:pl-0 ${l.right ? 'md:right-0 md:text-right' : 'md:left-0'}`} style={{ '--y': `${l.y}%`, opacity: 0 } as CSSProperties}>
               <span aria-hidden className="absolute left-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-safety text-xs font-bold md:hidden">{i + 1}</span>
-              <span className="block font-display text-base font-semibold uppercase leading-tight md:text-lg">{l.name}</span>
+              <span className="block text-[0.95rem] font-semibold leading-tight tracking-[-0.02em] md:text-base">{l.name}</span>
               <span className="block text-sm leading-tight text-mute">{l.note}</span>
             </li>
           ))}

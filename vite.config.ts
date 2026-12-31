@@ -2,11 +2,8 @@ import { createServer, defineConfig, type Plugin } from 'vite';
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 
-/** Heading font as part of the page, so the name never shows in another font first. */
-const headingFont = () => [500, 600, 700].map((w) => {
-  const file = readFileSync(`node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-${w}-normal.woff2`, 'base64');
-  return `@font-face{font-family:"Barlow Condensed";font-weight:${w};src:url(data:font/woff2;base64,${file}) format("woff2")}`;
-}).join('');
+/** The font as part of the page (one file for all weights), so the text never shows in another font first. */
+const pageFont = () => `@font-face{font-family:"Geist";font-weight:100 900;src:url(data:font/woff2;base64,${readFileSync('node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', 'base64')}) format("woff2")}`;
 
 /** Puts the finished page into index.html, so visitors see the real design at once and not an empty or plain page while the code loads. */
 function prerender(): Plugin {
@@ -24,7 +21,7 @@ function prerender(): Plugin {
             html: html.replace('<!--page-->', page),
             // the dev server would add the styles only once the code has loaded
             tags: [
-              { tag: 'style', children: headingFont(), injectTo: 'head' as const },
+              { tag: 'style', children: pageFont(), injectTo: 'head' as const },
               ...(css ? [{ tag: 'style', attrs: { id: 'dev-css' }, children: css, injectTo: 'head' as const }] : []),
             ],
           };

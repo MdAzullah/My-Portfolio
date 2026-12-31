@@ -1,41 +1,51 @@
 import { Download } from 'lucide-react';
 import { profile, SECTIONS } from '../data/content';
 
+/** Floating menu: one bar at the top; on phones the links sit in a bar at the bottom, within reach of the thumb. */
 const Header = ({ active, drone }: { active: string; drone: { off: boolean; toggle: () => void } | null }) => {
-  const link = (id: string) => `tap inline-flex items-center font-display text-lg font-medium uppercase tracking-wide transition-colors hover:text-signal ${active === id ? 'text-signal' : 'text-mute'}`;
+  const links = SECTIONS.slice(1);
   return (
-    <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-ground">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-ink focus:px-3 focus:py-1 focus:text-ground">
-        Skip to content
-      </a>
-      <div className="mx-auto flex h-14 max-w-[85rem] items-center gap-6 px-5 md:h-16 md:px-10">
-        <a href="#home" className="tap flex min-w-0 items-center truncate font-display text-xl font-bold uppercase tracking-wide max-[359px]:text-base max-[359px]:tracking-normal">{profile.name}</a>
-        <nav aria-label="Sections" className="ml-auto hidden md:block">
-          <ul className="flex gap-5 lg:gap-7">
-            {SECTIONS.slice(1).map((s) => (
-              <li key={s.id}><a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={link(s.id)}>{s.label}</a></li>
-            ))}
-          </ul>
-        </nav>
-        {drone && (
-          <button type="button" onClick={drone.toggle} className="ml-auto shrink-0 border border-edge px-3 py-1 text-sm font-semibold text-mute hover:border-ink hover:text-ink md:ml-0">
-            {drone.off ? 'Fly drone' : 'Land drone'}
-          </button>
-        )}
-        {profile.cvUrl && (
-          <a href={profile.cvUrl} download className="btn-primary ml-auto !px-3 !py-1.5 !text-base md:ml-0">
-            <Download className="size-4" aria-hidden /> CV
-          </a>
-        )}
-      </div>
-      <nav aria-label="Sections (compact)" className="overflow-x-auto border-t border-line md:hidden">
-        <ul className="flex h-11 items-center justify-between gap-3 px-5">
-          {SECTIONS.slice(1).map((s) => (
-            <li key={s.id} className="shrink-0"><a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={`${link(s.id)} !text-base max-[359px]:!text-sm max-[359px]:!tracking-normal`}>{s.label}</a></li>
+    <>
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-3 md:px-6 md:pt-4">
+        <a href="#main" className="pointer-events-auto sr-only focus:not-sr-only focus:absolute focus:left-6 focus:top-5 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-ground">
+          Skip to content
+        </a>
+        <div className="float pointer-events-auto mx-auto flex h-14 max-w-6xl items-center gap-3 rounded-full bg-white pl-5 pr-2">
+          <a href="#home" className="tap flex min-w-0 items-center truncate text-[1.05rem] font-semibold tracking-[-0.03em] max-[359px]:text-[0.92rem]">{profile.name}</a>
+          <nav aria-label="Sections" className="mx-auto hidden md:block">
+            <ul className="flex">
+              {links.map((s) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={`flex h-10 items-center rounded-full px-4 text-[0.95rem] font-medium transition-colors ${active === s.id ? 'bg-ink text-white' : 'text-mute hover:text-ink'}`}>{s.label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {/* its place is kept free until the small drone is there, so the links do not move */}
+          <span className="ml-auto flex shrink-0 justify-end md:ml-0 md:min-w-[6.6rem]">
+            {drone && (
+              <button type="button" onClick={drone.toggle} className="h-10 rounded-full bg-ground px-4 text-sm font-medium text-ink max-[359px]:px-3 max-[359px]:text-[0.8rem] transition-colors hover:bg-line">
+                {drone.off ? 'Fly drone' : 'Land drone'}
+              </button>
+            )}
+          </span>
+          {profile.cvUrl && (
+            <a href={profile.cvUrl} download className="flex h-10 items-center gap-2 rounded-full bg-safety px-4 text-sm font-semibold text-ink">
+              <Download className="size-4" aria-hidden /> CV
+            </a>
+          )}
+        </div>
+      </header>
+      <nav aria-label="Sections (phone)" className="tabbar fixed inset-x-3 bottom-3 z-30 md:hidden">
+        <ul className="mx-auto flex max-w-md justify-between rounded-full bg-ink p-1.5">
+          {links.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={`flex h-11 items-center rounded-full px-[clamp(0.45rem,2.6vw,0.9rem)] text-[clamp(0.72rem,3.35vw,0.875rem)] font-medium transition-colors ${active === s.id ? 'bg-safety text-ink' : 'text-ground/80'}`}>{s.label}</a>
+            </li>
           ))}
         </ul>
       </nav>
-    </header>
+    </>
   );
 };
 export default Header;

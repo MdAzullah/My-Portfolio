@@ -4,7 +4,7 @@ import type { ArmHandle, Point } from '../robots/Arm';
 import { modest, reducedMotion } from '../lib/device';
 import Section from './Section';
 
-const BOX = 'flex h-11 w-full items-center px-3 py-2 text-left font-display text-base sm:p-3 sm:text-lg font-semibold uppercase leading-tight sm:h-20 sm:items-end';
+const BOX = 'flex h-11 w-full items-center rounded-2xl px-3.5 py-2 text-left text-[0.83rem] tracking-[-0.02em] sm:rounded-3xl sm:p-4 sm:text-base font-medium leading-tight sm:h-20 sm:items-end';
 
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect; // React warns about the second one while the page is prepared in Node
 
@@ -13,12 +13,14 @@ const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffe
  * Tied to the box's own path: same start, same speed, same stop. Ends with the plate in the middle of the screen.
  */
 function follow(from: Point, to: Point, dock: HTMLElement, plate: HTMLElement) {
-  const HEAD = window.innerWidth < 768 ? 104 : 68; // fixed header
+  const phone = window.innerWidth < 768;
+  const HEAD = phone ? 76 : 84; // floating menu
+  const FOOT = phone ? 76 : 0; // links at the bottom
   const r = plate.getBoundingClientRect();
   const d = dock.getBoundingClientRect();
-  const room = window.innerHeight - HEAD;
+  const room = window.innerHeight - HEAD - FOOT;
   const middle = HEAD + Math.max(0, (room - r.height) / 2); // where the plate's top should end
-  const seen = wide() ? d.top > HEAD && d.bottom < window.innerHeight - 40 : r.top >= HEAD && r.bottom <= window.innerHeight;
+  const seen = wide() ? d.top > HEAD && d.bottom < window.innerHeight - 40 : r.top >= HEAD && r.bottom <= window.innerHeight - FOOT;
   // a plate taller than the screen: keep some space above, the hand comes down there
   const way = seen ? 0 : r.top - Math.max(middle, Math.min(HEAD + 90, window.innerHeight * 0.3));
   const start = window.scrollY;
@@ -197,8 +199,7 @@ const Skills = () => {
 
   const width = hasArm ? 'w-[11rem] max-w-full sm:w-[11.6rem]' : 'sm:w-[11.6rem]';
   return (
-    <Section id="skills" title="Skills" tone="panel">
-      <p className="-mt-4 mb-8 text-mute md:-mt-8 md:mb-10">Select a skill to see the tools and the projects that use it.</p>
+    <Section id="skills" title="Skills" intro="Select a skill to see the tools and the projects that use it.">
       <div ref={area} className={`relative grid gap-y-8 lg:grid-cols-[24rem_minmax(11rem,16rem)_1fr] ${hasArm ? 'grid-cols-[minmax(0,11rem)_minmax(6.5rem,1fr)] sm:grid-cols-[24rem_minmax(9rem,1fr)]' : ''}`}>
         <ul className={`grid self-start lg:grid-cols-2 lg:gap-3 ${hasArm ? 'gap-2 sm:grid-cols-2 sm:gap-3' : 'grid-cols-2 gap-3 sm:grid-cols-3'}`} aria-label="Choose a skill">
           {skills.map((k, i) => {
@@ -210,7 +211,7 @@ const Skills = () => {
                   aria-pressed={i === chosen}
                   aria-controls="work-plate"
                   onClick={(e) => pick(i, e.currentTarget)}
-                  className={`${BOX} border ${away ? 'border-dashed border-edge text-mute' : i === chosen ? 'border-signal bg-white' : 'border-edge bg-white transition-colors hover:border-ink'}`}
+                  className={`${BOX} border ${away ? 'border-dashed border-edge text-mute' : i === chosen ? 'border-safety bg-white' : 'border-white bg-white transition-colors hover:border-ink'}`}
                 >
                   {k.name}
                 </button>
@@ -219,18 +220,18 @@ const Skills = () => {
           })}
         </ul>
         <div ref={stand} aria-hidden className={hasArm ? '' : 'hidden lg:block'} />
-        <div id="work-plate" aria-live="polite" className={`min-h-[28rem] bg-ground p-6 md:p-8 lg:col-span-1 ${hasArm ? 'col-span-2' : ''}`}>
-          <div ref={dock} className={`${width} h-11 scroll-mb-64 scroll-mt-28 sm:h-20 ${held !== null ? 'border border-dashed border-edge' : ''}`}>
+        <div id="work-plate" aria-live="polite" className={`min-h-[28rem] rounded-card bg-white p-6 md:p-8 lg:col-span-1 ${hasArm ? 'col-span-2' : ''}`}>
+          <div ref={dock} className={`${width} h-11 scroll-mb-64 scroll-mt-28 sm:h-20 rounded-2xl sm:rounded-3xl ${held !== null ? 'border border-dashed border-edge' : ''}`}>
             {held === null && <h3 className={`${BOX} bg-ink text-ground`}>{s.name}</h3>}
           </div>
           <div className={`transition-opacity duration-200 sm:max-lg:max-w-[28rem] ${held !== null ? 'opacity-20' : ''}`}>
-            <h4 className="mt-6 text-sm text-mute">Tools</h4>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {s.tools.map((t) => <li key={t} className="border border-edge/60 px-2.5 py-1 text-sm">{t}</li>)}
+            <h4 className="mt-6 text-sm font-medium text-mute">Tools</h4>
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {s.tools.map((t) => <li key={t} className="chip">{t}</li>)}
             </ul>
             {s.usedIn.length > 0 && (
               <>
-                <h4 className="mt-6 text-sm text-mute">Used in</h4>
+                <h4 className="mt-6 text-sm font-medium text-mute">Used in</h4>
                 <ul className="mt-2 space-y-1">
                   {s.usedIn.map((p) => (
                     <li key={p.id}><a href={`#project-${p.id}`} className="underline decoration-edge hover:text-signal hover:decoration-signal">{p.title}</a></li>
@@ -241,11 +242,11 @@ const Skills = () => {
             {s.note && <p className="mt-4 max-w-[55ch] text-ink/80">{s.note}</p>}
           </div>
         </div>
-        <div aria-hidden className={`pointer-events-none absolute -inset-x-5 -top-24 bottom-0 z-10 md:inset-x-0 lg:-top-44 ${hasArm ? '' : 'hidden'}`}>
+        <div aria-hidden className={`pointer-events-none absolute -inset-x-4 -top-24 sm:-inset-x-6 bottom-0 z-10 md:inset-x-0 lg:-top-44 ${hasArm ? '' : 'hidden'}`}>
           <div className="absolute inset-0 lg:hidden">
             <div ref={rail} className="arm-rail absolute" />
             <div ref={carriage} className="arm-carriage absolute left-0 top-0" />
-            <img ref={still} src={`${BASE}robots/arm.webp`} alt="" width={696} height={624} decoding="async" className="absolute h-auto max-w-none" />
+            <img ref={still} src={`${BASE}robots/arm.webp`} alt="" width={696} height={624} decoding="async" className="absolute h-auto w-0 max-w-none" />
           </div>
           {held !== null && (
             <div ref={ghost} className="absolute left-0 top-0" style={{ width: ghostAt.current.w }}>
