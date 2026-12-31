@@ -41,6 +41,36 @@
     .card video { transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
     .card:hover video { transform: scale(1.03); }
   }
+  /* parts of the hero drone: click areas over the film, and the large view of one part */
+  .part-hit { position: absolute; transform: translate(-50%, -50%); visibility: hidden; cursor: pointer; border-radius: 1rem; }
+  .part-label { display: block; width: 100%; cursor: pointer; }
+  .part-label:hover > span:not([aria-hidden]):first-of-type, .part-label:hover > span + span { color: #B53A06; }
+  .part-details { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden auto; overscroll-behavior: contain; }
+  .part-details::backdrop { background: rgba(226, 231, 233, 0.62); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); animation: part-fade 0.4s ease-out; transition: opacity 0.42s; }
+  .part-details.leaving::backdrop { opacity: 0; }
+  @keyframes part-fade { from { opacity: 0; } }
+  .part-grid { min-height: 100%; display: grid; justify-items: center; align-content: start; gap: 0.5rem; padding: 3.5rem 0.75rem 5.5rem; }
+  .part-stage { position: relative; width: min(92vw, 44dvh); aspect-ratio: 1; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .part-stage:active { cursor: grabbing; }
+  .part-stage img, .part-stage canvas { pointer-events: none; z-index: 1; }
+  .part-shadow { position: absolute; left: 14%; right: 14%; bottom: 4%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgba(20, 25, 28, 0.2), transparent); pointer-events: none; }
+  .part-hint { position: absolute; z-index: 2; bottom: -0.25rem; left: 50%; transform: translateX(-50%); white-space: nowrap; border-radius: 99px; background: #fff; padding: 0.35rem 0.9rem; font-size: 0.85rem; font-weight: 500; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+  .part-card { position: relative; width: 100%; max-width: 34rem; border-radius: 1.75rem; background: #fff; padding: 1.5rem; opacity: 0; transform: translateY(1.5rem); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .part-card.shown { opacity: 1; transform: none; }
+  .leaving .part-card, .leaving .part-nav, .leaving .part-close, .leaving .part-hint { opacity: 0 !important; transition: opacity 0.2s; }
+  .part-nav { position: fixed; bottom: 0.75rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; border-radius: 99px; background: #14191C; padding: 0.2rem; }
+  .part-close { position: fixed; top: 0.75rem; right: 0.75rem; }
+  @media (min-width: 900px), (min-width: 600px) and (max-height: 599px) {
+    .part-grid { height: 100%; grid-template-columns: minmax(0, 1.25fr) minmax(0, 27rem); align-content: center; align-items: center; gap: clamp(1rem, 3vw, 4rem); max-width: 84rem; margin-inline: auto; padding: 1.5rem clamp(1rem, 4vw, 4rem); }
+    .part-stage { width: min(100%, 80dvh); }
+    .part-hint { bottom: 1.75rem; }
+    @media (max-height: 599px) { .part-stage { width: min(100%, 66dvh); margin-bottom: 3.5rem; } .part-hint { bottom: -0.6rem; } }
+    .part-card { max-height: calc(100dvh - 3rem); overflow: auto; overscroll-behavior: contain; padding: clamp(1.25rem, 2.4vw, 2.25rem); }
+    .part-nav { left: calc(31% + 1rem); bottom: 1.25rem; }
+    .part-close { top: 1.25rem; right: 1.25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .part-details::backdrop { animation: none; } .part-card { transition: none; } }
+
   /* cards rise a little as they enter the screen; the browser runs this by itself, without code */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {

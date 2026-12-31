@@ -12,6 +12,7 @@ Portfolio of a UAV Systems Engineer: ArduPilot firmware, ROS 2 simulation, RTK G
 ## What is on the page
 
 - **Home:** a drone flies in from a random side, lands on an H pad, and comes apart as you scroll
+- **Drone parts:** select a part of the taken-apart drone and it grows to the middle of the screen, with details, and can be turned by dragging
 - **About:** a robot dog that walks and looks towards the cursor
 - **Projects:** a short film for each of the six projects
 - **Skills:** a robot arm that picks the chosen skill and sets it on the panel
