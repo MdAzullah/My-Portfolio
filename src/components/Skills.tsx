@@ -27,7 +27,7 @@ const Skills = () => {
     const el = area.current;
     const cv = canvas.current;
     if (!el || !cv || modest() || !window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)').matches) return;
-    let gone = false;
+    const gone = new AbortController();
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
@@ -35,14 +35,14 @@ const Skills = () => {
         const c = cv.getBoundingClientRect();
         const r = stand.current!.getBoundingClientRect();
         return { x: r.left + r.width / 2 - c.left, y: r.bottom - c.top - 26 };
-      })).then((a) => {
-        if (gone) a.dispose();
+      }, gone.signal)).then((a) => {
+        if (gone.signal.aborted) a.dispose();
         else arm.current = a;
       }).catch(() => {});
     }, { rootMargin: '4000px' });
     io.observe(el);
     return () => {
-      gone = true;
+      gone.abort();
       io.disconnect();
       arm.current?.dispose();
       arm.current = null;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { createStage, damp, clamp, type Stage } from './scene';
+import { createStage, damp, clamp, type Pose, type Stage } from './scene';
 
 const SIZE = 190; // canvas side in px
 const OFF = { x: 92, y: -78 }; // where it hovers relative to the cursor: beside it, never on what is being read
@@ -17,7 +17,7 @@ const CursorDrone = () => {
     if (!el || !cv || !tg) return;
     let stage: Stage | null = null;
     let raf = 0;
-    let gone = false;
+    const gone = new AbortController();
     const m = { x: 0, y: 0, on: false, over: null as Element | null };
     const p = { x: window.innerWidth + 120, y: 160, vx: 0, vy: 0, roll: 0, pitch: 0, yaw: -0.5, spin: 0 };
     const t = { x: 0, y: 0, w: 30, h: 30, o: 0 };
@@ -57,11 +57,10 @@ const CursorDrone = () => {
       p.pitch = damp(p.pitch, clamp(p.vy / 3200, -0.25, 0.3), 7, dt);
       // the nose (camera) turns towards the target
       p.yaw = damp(p.yaw, clamp((m.x - p.x) / 160, -0.75, 0.75), 4, dt);
-      const { drone } = s.joints;
-      drone.rotation.set(0.1 + p.pitch, p.yaw, p.roll, 'ZXY');
       p.spin += dt * 46;
-      for (let i = 0; i < 4; i++) s.joints[`prop${i}`].rotation.y = (i % 2 ? -1 : 1) * p.spin + i;
-      s.render();
+      const pose: Pose = { 'drone.rx': 0.1 + p.pitch, 'drone.ry': p.yaw, 'drone.rz': p.roll };
+      for (let i = 0; i < 4; i++) pose[`prop${i}.ry`] = (i % 2 ? -1 : 1) * p.spin + i;
+      s.draw(pose);
       el.style.transform = `translate3d(${p.x - SIZE / 2}px, ${p.y - SIZE / 2}px, 0)`;
       // target marker
       const r = m.on && m.over?.isConnected ? m.over.getBoundingClientRect() : null;
@@ -77,11 +76,9 @@ const CursorDrone = () => {
       tg.style.width = `${t.w}px`;
       tg.style.height = `${t.h}px`;
     };
-    createStage(cv, 'drone').then((s) => {
-      if (gone) return s.dispose();
+    createStage(cv, 'drone', [0, 4.2, 10], gone.signal).then((s) => {
+      if (gone.signal.aborted) return s.dispose();
       stage = s;
-      s.camera.position.set(0, 4.2, 10);
-      s.camera.lookAt(0, 0, 0);
       s.fit(SIZE, SIZE, SIZE / 9.2);
       raf = requestAnimationFrame(tick);
     }).catch(() => {});
@@ -94,7 +91,7 @@ const CursorDrone = () => {
     document.documentElement.addEventListener('pointerleave', leave);
     document.addEventListener('visibilitychange', vis);
     return () => {
-      gone = true;
+      gone.abort();
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', move);
       document.documentElement.removeEventListener('pointerleave', leave);

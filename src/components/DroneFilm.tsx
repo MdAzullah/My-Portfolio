@@ -43,6 +43,20 @@ const flown = (u: number) => {
   return (Math.min(u, CRUISE) + BRAKE * (s / 2 + Math.sin(Math.PI * s) / (2 * Math.PI))) / (CRUISE + BRAKE / 2);
 };
 
+/** Resolves once the page draws evenly (12 quick pictures in a row), after a second at the latest: a busy start-up must not show in the flight. */
+const steady = () => new Promise<void>((done) => {
+  const born = performance.now();
+  let last = born;
+  let even = 0;
+  const look = (now: number) => {
+    even = now - last < 30 ? even + 1 : 0;
+    last = now;
+    if (even >= 12 || now - born > 1000) done();
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+
 /** The numbered pictures that follow the scroll. A rough set arrives first, then the ones in between; only a few stay decoded. */
 class Clip {
   private blobs: (Blob | undefined)[] = [];
@@ -282,12 +296,28 @@ const DroneFilm = () => {
       else last = 0;
     };
     // what is needed first downloads first
-    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(() => {
+    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(async () => {
+      // first use of a video on a canvas is slow: do it now, unseen, and not at the moment of touchdown
+      cv.style.visibility = 'hidden';
+      draw(land);
+      pl.style.opacity = '0.01';
+      pl.style.visibility = 'visible';
+      await steady();
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      shown = -1; // if the scroll picture was already drawn, draw it again
+      cv.style.visibility = '';
+      pl.style.visibility = 'hidden';
+      pl.style.opacity = '';
+      if (abort.signal.aborted || stage !== 'wait') return; // skipped by scrolling meanwhile
       flight = 'ready';
       void anat.load(3); // the take-apart pictures arrive during the flight, ready for the first scroll
     }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
+      if (!visible && stage !== 'scroll') {
+        land.pause();
+        settle(); // left before the landing, e.g. through the menu: the robots further down must not wait for it
+      }
       if (visible && !raf) raf = requestAnimationFrame(tick);
     });
     io.observe(root);

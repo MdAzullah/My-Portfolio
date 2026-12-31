@@ -1,95 +1,78 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { BASE } from '../data/content';
 import { heroLanded } from '../lib/heroLanded';
-import { inTurn, quietMoment } from '../lib/quiet';
+import { BASE } from '../data/content';
 
-/** Joints of a model by the names given in Portfolio-3D/robots.py. 1 unit = 100 mm, front is +Z, up is +Y. */
-export type Joints = Record<string, THREE.Object3D>;
+/**
+ * Joint values by name, e.g. { 'head.ry': 0.2, 'rig.px': 1 }: r = rotation, p = position, then the axis.
+ * Joint names come from blender/robots.py; `rig` holds the whole robot. 1 unit = 100 mm, front is +Z, up is +Y.
+ */
+export type Pose = Record<string, number>;
+export type StageOptions = { model: 'drone' | 'dog' | 'arm'; url: string; dpr: number; camera: [number, number, number] };
+export type ToWorker =
+  | { type: 'start'; canvas: OffscreenCanvas; options: StageOptions }
+  | { type: 'fit'; w: number; h: number; scale: number }
+  | { type: 'draw'; pose: Pose };
 
 export type Stage = {
-  scene: THREE.Scene;
-  camera: THREE.OrthographicCamera;
-  joints: Joints;
-  /** Matches the drawing buffer to the canvas; the view then measures `w` by `h` CSS pixels at `scale` pixels per unit. */
+  /** Canvas size in CSS pixels and how many of them one unit takes. */
   fit: (w: number, h: number, scale: number) => void;
-  render: () => void;
+  /** Draws a pose. Skipped while the previous one is still being drawn, so a slow device never falls behind. */
+  draw: (pose: Pose, drawn?: () => void) => void;
   dispose: () => void;
 };
 
-/** One small transparent scene with a studio reflection and one model from public/robots. */
-export async function createStage(canvas: HTMLCanvasElement, model: 'drone' | 'dog' | 'arm'): Promise<Stage> {
+let queue: Promise<unknown> = Promise.resolve();
+
+/** One small transparent picture with a robot from public/robots, drawn in a background thread. Robots start one after another, after the landing. */
+export async function createStage(canvas: HTMLCanvasElement, model: StageOptions['model'], camera: StageOptions['camera'], signal: AbortSignal): Promise<Stage> {
   await heroLanded;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(`${BASE}robots/${model}.glb`); // downloads freely; only the set-up below waits its turn
-  return inTurn(() => build(canvas, model, gltf));
-}
-
-async function build(canvas: HTMLCanvasElement, model: 'drone' | 'dog' | 'arm', gltf: Awaited<ReturnType<GLTFLoader['loadAsync']>>): Promise<Stage> {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.03, 0.1, 100, { size: 128 }); // small robots: a 128 px reflection is plenty, 4x less work than the default
-  pmrem.dispose();
-  scene.environment = env.texture;
-  scene.environmentIntensity = model === 'drone' ? 0.35 : 0.6;
-  const key = new THREE.DirectionalLight('#ffffff', 1.6);
-  key.position.set(-3, 8, 6);
-  const rim = new THREE.DirectionalLight('#ffe6d2', 0.9);
-  rim.position.set(6, 3, -5);
-  scene.add(key, rim, gltf.scene);
-  const joints: Joints = {};
-  gltf.scene.traverse((o) => {
-    if (o.name) joints[o.name] = o;
+  const options: StageOptions = { model, camera, dpr: Math.min(window.devicePixelRatio, 2), url: new URL(`${BASE}robots/${model}.glb`, location.href).href };
+  const run = queue.then(() => {
+    signal.throwIfAborted();
+    return start(canvas, options, signal);
   });
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -100, 100);
-  await renderer.compileAsync(scene, camera); // prepares the materials without stopping the page
-  await quietMoment(); // the first draw is the heaviest step: give it its own pause in the scrolling
-  renderer.render(scene, camera); // finishes the shader programs here, not on the first visible frame
-  return {
-    scene,
-    camera,
-    joints,
-    fit(w, h, scale) {
-      renderer.setSize(w, h, false);
-      camera.left = -w / 2 / scale;
-      camera.right = w / 2 / scale;
-      camera.top = h / 2 / scale;
-      camera.bottom = -h / 2 / scale;
-      camera.updateProjectionMatrix();
-    },
-    render: () => renderer.render(scene, camera),
-    dispose() {
-      gltf.scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
-      env.dispose();
-      renderer.dispose();
-    },
-  };
+  queue = run.catch(() => {});
+  return run;
 }
 
-/** Soft round contact shadow that lies on the floor. */
-export function floorShadow(width: number, depth: number) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, 'rgba(12,18,22,0.42)');
-  r.addColorStop(0.5, 'rgba(12,18,22,0.16)');
-  r.addColorStop(1, 'rgba(12,18,22,0)');
-  g.fillStyle = r;
-  g.fillRect(0, 0, 128, 128);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2;
-  return m;
+async function start(canvas: HTMLCanvasElement, options: StageOptions, signal: AbortSignal): Promise<Stage> {
+  const worker = 'transferControlToOffscreen' in canvas ? new Worker(new URL('./robot.worker.ts', import.meta.url), { type: 'module' }) : null;
+  const answer = () => new Promise<string>((r) => {
+    worker!.onmessage = (e) => r(e.data);
+    worker!.onerror = () => r('failed');
+  });
+  if (!worker || (await answer()) !== 'able') {
+    worker?.terminate();
+    const engine = await (await import('./engine')).createEngine(canvas, options);
+    return { fit: engine.fit, draw: (pose, drawn) => { engine.render(pose); drawn?.(); }, dispose: engine.dispose };
+  }
+  if (signal.aborted) {
+    worker.terminate();
+    signal.throwIfAborted();
+  }
+  const send = (m: ToWorker, move: Transferable[] = []) => worker.postMessage(m, move);
+  const off = canvas.transferControlToOffscreen();
+  const ready = answer();
+  send({ type: 'start', canvas: off, options }, [off]);
+  if ((await ready) !== 'ready') {
+    worker.terminate();
+    throw new Error('robot');
+  }
+  let busy = false;
+  let after: (() => void) | undefined;
+  worker.onmessage = () => {
+    busy = false;
+    after?.();
+  };
+  return {
+    fit: (w, h, scale) => send({ type: 'fit', w, h, scale }),
+    draw(pose, drawn) {
+      if (busy) return;
+      busy = true;
+      after = drawn;
+      send({ type: 'draw', pose });
+    },
+    dispose: () => worker.terminate(),
+  };
 }
 
 /** Calls `step` every frame while `el` is on screen. Returns a stop function. */
@@ -118,7 +101,8 @@ export function whileVisible(el: Element, step: (dt: number, now: number) => voi
   };
 }
 
-export const damp = THREE.MathUtils.damp;
-export const clamp = THREE.MathUtils.clamp;
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Moves `a` towards `b` at an even rate whatever the frame rate. */
+export const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
 export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
