@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BASE } from '../data/content';
 import anchors from '../data/droneAnchors.json';
-import { markLanded } from '../lib/heroLanded';
+import { heroLanded, markLanded } from '../lib/heroLanded';
 import { alphaVideo } from '../lib/alphaVideo';
-import { loadVideo } from '../lib/loadVideo';
-import { modest, reducedMotion, verySlow } from '../lib/device';
+import { fetchVideo, loadVideo } from '../lib/loadVideo';
+import { prepareRobots } from '../robots/scene';
+import { modest, smallPictures, reducedMotion, verySlow } from '../lib/device';
 
 /**
  * Hero drone, rendered in Blender (Portfolio-3D/film2.py):
@@ -17,7 +18,7 @@ const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const FLIGHT = 3.3; // seconds
 const CUT = 0.68; // share of the picture height kept in the flight video (encode-flight.mjs)
 const ANAT = 110;
-const PATIENCE = 6000; // ms: after this the drone is shown standing on the pad instead of an empty pad
+const PATIENCE = 11000; // ms: after this the drone is shown standing on the pad instead of an empty pad
 const AHEAD = 10; // frames decoded in advance; decoded frames are large, so only a few are kept
 
 /** at: frame of the anatomy where the part has clearly come off. x/y: label position in percent of the picture. */
@@ -29,7 +30,11 @@ const LABELS = [
   { part: 'battery', name: 'Power', note: 'Battery and distribution', at: 60, x: 0, y: 72, right: false },
   { part: 'camera', name: 'Camera', note: 'Stabilised gimbal', at: 70, x: 100, y: 72, right: true },
 ] as const;
+type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }>; stop: () => void };
 const track = anchors as Record<string, number[][]>;
+
+/** The robots' files go before the bulk of the take-apart pictures; never waits longer than 6 s. */
+const robotsLoaded = () => (modest() ? Promise.resolve() : Promise.race([prepareRobots(), new Promise<void>((r) => setTimeout(r, 6000))]));
 
 /** Show one still picture in place of the film. */
 const wantsStill = () => reducedMotion() || verySlow();
@@ -43,6 +48,20 @@ const flown = (u: number) => {
   return (Math.min(u, CRUISE) + BRAKE * (s / 2 + Math.sin(Math.PI * s) / (2 * Math.PI))) / (CRUISE + BRAKE / 2);
 };
 
+/** Resolves once the page draws evenly (12 quick pictures in a row), after a second at the latest: a busy start-up must not show in the flight. */
+const steady = () => new Promise<void>((done) => {
+  const born = performance.now();
+  let last = born;
+  let even = 0;
+  const look = (now: number) => {
+    even = now - last < 30 ? even + 1 : 0;
+    last = now;
+    if (even >= 12 || now - born > 1000) done();
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+
 /** The numbered pictures that follow the scroll. A rough set arrives first, then the ones in between; only a few stay decoded. */
 class Clip {
   private blobs: (Blob | undefined)[] = [];
@@ -54,12 +73,22 @@ class Clip {
     return (this.started ??= this.fetchAll(lanes));
   }
   private async fetchAll(lanes: number) {
-    const order = [0, this.count - 1];
-    for (const step of [8, 4, 2, 1]) for (let i = 0; i < this.count; i += step) if (!order.includes(i)) order.push(i);
+    // every fourth picture during the flight, enough to start scrolling; the ones in between after the landing
+    const asked = new Set<number>();
+    for (const steps of [[8, 4], [2, 1]]) {
+      const order = steps[0] === 8 ? [0, this.count - 1] : [];
+      for (const step of steps) for (let i = 0; i < this.count; i += step) if (!asked.has(i) && !order.includes(i)) order.push(i);
+      order.forEach((i) => asked.add(i));
+      await this.fetchThese(order, lanes);
+      await heroLanded;
+      await robotsLoaded();
+    }
+  }
+  private async fetchThese(order: number[], lanes: number) {
     await Promise.all(Array.from({ length: lanes }, async () => {
       for (let i = order.shift(); i !== undefined && !this.signal.aborted; i = order.shift()) {
         try {
-          const r = await fetch(`${this.dir}/${String(i).padStart(3, '0')}.webp`, { signal: this.signal });
+          const r = await fetch(`${this.dir}/${String(i).padStart(3, '0')}.webp`, { signal: this.signal, priority: 'low' } as RequestInit); // the robots' files may overtake
           if (r.ok) this.blobs[i] = await r.blob();
         } catch {
           /* lost picture: its neighbour is shown */
@@ -106,7 +135,7 @@ class Clip {
 
 const DroneFilm = () => {
   const [still] = useState(wantsStill);
-  const [size] = useState(() => (window.innerWidth < 768 || window.innerHeight < 500 || modest() ? 'sm' : 'lg'));
+  const [size] = useState(() => (smallPictures() ? 'sm' : 'lg'));
   const dir = `${BASE}drone/${size}`;
   const box = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -134,7 +163,10 @@ const DroneFilm = () => {
         const x = `${a[0] + (b[0] - a[0]) * k}%`;
         const y = `${a[1] + (b[1] - a[1]) * k}%`;
         for (const s of line.children) {
-          if (s.tagName === 'circle') {
+          if (s.tagName === 'text') {
+            s.setAttribute('x', x);
+            s.setAttribute('y', y);
+          } else if (s.tagName === 'circle') {
             s.setAttribute('cx', x);
             s.setAttribute('cy', y);
           } else {
@@ -159,17 +191,29 @@ const DroneFilm = () => {
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const abort = new AbortController();
-    const side = SIDES[Math.floor(Math.random() * SIDES.length)];
+    const early = (window as Window & { __flight?: Early }).__flight; // download begun by index.html
+    const side = early?.side ?? SIDES[Math.floor(Math.random() * SIDES.length)];
     const drift = Math.random() * 2 - 1; // where along that side it appears
-    const fly = alphaVideo(pl, `${dir}/${side}.mp4`, abort.signal);
+    const flightUrl = `${dir}/${side}.mp4`;
+    const asked = performance.now();
+    const film = early?.url === flightUrl ? early.film : fetchVideo(flightUrl, abort.signal).then((blob) => ({ blob, took: performance.now() - asked }));
+    const fly = alphaVideo(pl, film.then((f) => f.blob), abort.signal);
     let flight: 'loading' | 'ready' | 'failed' = 'loading';
     const land = document.createElement('video');
+    // one after the other: the landing downloads while the drone is already flying
+    let touchdown = false;
+    const skip = new AbortController();
+    const landing = film.then(({ blob, took }) => fetchVideo(`${dir}/land.mp4`, skip.signal).then((b) => ({ b, blob, took })));
+    const landLoaded = loadVideo(land, landing.then((l) => l.b), abort.signal);
     const anat = new Clip(`${dir}/anat`, ANAT, abort.signal);
     const pin = root.closest<HTMLElement>('.hero-pin')!;
+    const lane = root.closest<HTMLElement>('.film-track')!;
+    const held = lane.firstElementChild as HTMLElement;
 
     // refreshed further down the page: no arrival, the drone already stands on the pad
     let stage: 'wait' | 'fly' | 'land' | 'scroll' = 'wait';
     let time = 0;
+    let hover = 0;
     let pos = 0; // anatomy frame, fractional
     let vel = 0;
     let shown = -1;
@@ -179,6 +223,8 @@ const DroneFilm = () => {
     let raf = 0;
     let last = 0;
     let visible = true;
+    let seen = false;
+    let below = 0; // how far the page was scrolled when the pad came into view
 
     cv.width = size === 'lg' ? 1000 : 640;
     cv.height = Math.round((cv.width * 5) / 6);
@@ -188,9 +234,12 @@ const DroneFilm = () => {
     };
     /** Anatomy position asked for by the scroll, 0 to 1. */
     const wanted = () => {
+      // phones and tablets: the picture alone is held on screen while its track scrolls past
+      const run = lane.offsetHeight - held.offsetHeight;
+      if (run > 300) return clamp((held.getBoundingClientRect().top - lane.getBoundingClientRect().top - 20) / (run * 0.8));
       const hold = pin.offsetHeight - window.innerHeight;
-      if (hold > 400) return clamp((window.scrollY - 60) / (hold * 0.74)); // the rest of the hold is for reading the labels
-      const r = root.getBoundingClientRect(); // phones: as the picture travels up the screen
+      if (hold > 400 && window.innerWidth >= 600) return clamp((window.scrollY - 60) / (hold * 0.74)); // the rest of the hold is for reading the labels
+      const r = root.getBoundingClientRect(); // no hold: as the picture travels up the screen
       return clamp((window.innerHeight * 0.7 - (r.top + r.height / 2)) / (window.innerHeight * 0.34));
     };
     /** The drone on the pad, taken apart by the scroll from here on. */
@@ -199,15 +248,20 @@ const DroneFilm = () => {
       markLanded();
       pl.style.visibility = 'hidden';
       fly.dispose();
-      void anat.load();
+      if (flight === 'loading' || !touchdown) {
+        // skipped before it was complete: free the line for what is on screen now
+        early?.stop();
+        skip.abort();
+        void robotsLoaded().then(() => anat.load());
+      } else void anat.load();
     };
     const tick = (now: number) => {
       raf = 0;
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
-      const hurry = window.scrollY > 40 ? 2.4 : 1; // already scrolling: land quickly
+      const hurry = window.scrollY - below > 40 + below ? 2.4 : 1; // already scrolling: land quickly
       if (stage === 'wait') {
-        if (window.scrollY > window.innerHeight * 0.6 || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
+        if (window.scrollY > window.innerHeight * 0.6 + below || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
         else if (flight === 'ready') {
           // start just outside the edge of the window
           const r = root.getBoundingClientRect();
@@ -243,8 +297,15 @@ const DroneFilm = () => {
         pl.style.visibility = 'visible';
         if (shade.current) shade.current.style.opacity = String(smooth(clamp((u - 0.55) / 0.45)));
         if (u === 1 || fly.video.ended) {
-          stage = 'land';
-          land.play().catch(settle);
+          if (touchdown) {
+            stage = 'land';
+            land.play().catch(settle);
+          } else {
+            // slow network: hover above the pad until the landing has arrived
+            hover += dt;
+            pl.style.transform = `translate3d(${Math.sin(hover * 1.3) * 2}px, ${Math.sin(hover * 2.1) * 4}px, 0)`;
+            if (hover > 4) settle();
+          }
         }
       } else if (stage === 'land') {
         land.playbackRate = hurry;
@@ -282,18 +343,45 @@ const DroneFilm = () => {
       else last = 0;
     };
     // what is needed first downloads first
-    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(() => {
+    landLoaded.then(() => {
+      // first use of a video on a canvas is slow: do it on a spare canvas, not at the moment of touchdown
+      const spare = document.createElement('canvas');
+      spare.width = spare.height = 16;
+      spare.getContext('2d')?.drawImage(land, 0, 0, 16, 16);
+      touchdown = true;
+      if (!modest()) void prepareRobots(); // they download during the flight
+      void anat.load(4); // the take-apart pictures arrive during the flight, ready for the first scroll
+    }, () => {}); // lost: after hovering, the drone is simply on the pad
+    Promise.all([fly.ready, film]).then(async ([, { took }]) => {
+      // the landing takes about 0.56 of the flight's download time and has 3.3 s: on slow networks leave a little later
+      await Promise.race([landLoaded.catch(() => {}), new Promise((r) => setTimeout(r, Math.max(0, took * 0.6 - FLIGHT * 1000)))]);
+      pl.style.opacity = '0.01';
+      pl.style.visibility = 'visible';
+      await steady();
+      pl.style.visibility = 'hidden';
+      pl.style.opacity = '';
+      if (abort.signal.aborted || stage !== 'wait') return; // skipped by scrolling meanwhile
       flight = 'ready';
-      void anat.load(3); // the take-apart pictures arrive during the flight, ready for the first scroll
     }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
+      if (visible && !seen) {
+        seen = true;
+        below = window.scrollY;
+      }
+      if (!visible && !seen && window.scrollY < 40) {
+        markLanded(); // short screen: the pad is below the edge. The flight waits until it is scrolled into view, the robots do not
+      } else if (!visible && stage !== 'scroll') {
+        land.pause();
+        settle(); // left before the landing, e.g. through the menu: the robots further down must not wait for it
+      }
       if (visible && !raf) raf = requestAnimationFrame(tick);
     });
     io.observe(root);
     place(0);
     return () => {
       abort.abort();
+      skip.abort();
       io.disconnect();
       cancelAnimationFrame(raf);
       fly.dispose();
@@ -303,23 +391,26 @@ const DroneFilm = () => {
   }, [still, dir, size]);
 
   return (
-    <div className="relative min-w-0">
+    <div className="film-track relative min-w-0">
+      <div className="film-hold">
       <div ref={box} className="drone-film relative mx-auto aspect-[6/5] w-full" role="group" aria-label="Quadcopter on a landing pad and its parts (illustrative 3D model)">
-        <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" />
+        <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" {...{ fetchpriority: 'high' }} />
         {!still && <img ref={shade} src={`${dir}/plates/001.webp`} alt="" className="film-layer opacity-0" />}
         <canvas ref={main} aria-hidden className="film-layer" />
-        <svg className="absolute inset-0 hidden size-full md:block" aria-hidden>
-          {LABELS.map((l) => (
+        <svg className="absolute inset-0 size-full" aria-hidden>
+          {LABELS.map((l, i) => (
             <g key={l.part} data-lead={l.part} style={{ opacity: 0 }}>
-              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} />)}
-              <circle r="3.5" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
+              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} className="hidden md:block" />)}
+              <circle className="[r:8.5px] md:[r:3.5px]" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
+              <text className="md:hidden" textAnchor="middle" dy="4" fontSize="12" fontWeight="700" fill="#14191C">{i + 1}</text>
             </g>
           ))}
         </svg>
-        <ul className="hidden md:block">
-          {LABELS.map((l) => (
-            <li key={l.part} data-part={l.part} className={`absolute ${l.right ? 'right-0 text-right' : 'left-0'}`} style={{ top: `${l.y}%`, opacity: 0 }}>
-              <span className="block font-display text-lg font-semibold uppercase leading-tight">{l.name}</span>
+        <ul className="film-parts absolute inset-x-0 top-full mt-14 grid grid-cols-2 gap-x-4 gap-y-3 md:static md:mt-0 md:block">
+          {LABELS.map((l, i) => (
+            <li key={l.part} data-part={l.part} className={`relative pl-7 md:absolute md:pl-0 ${l.right ? 'md:right-0 md:text-right' : 'md:left-0'}`} style={{ '--y': `${l.y}%`, opacity: 0 } as CSSProperties}>
+              <span aria-hidden className="absolute left-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-safety text-xs font-bold md:hidden">{i + 1}</span>
+              <span className="block font-display text-base font-semibold uppercase leading-tight md:text-lg">{l.name}</span>
               <span className="block text-sm leading-tight text-mute">{l.note}</span>
             </li>
           ))}
@@ -327,9 +418,9 @@ const DroneFilm = () => {
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
       {!still && (
-        <div className="relative mx-auto mt-2 hidden max-w-[22rem] md:block">
+        <div className="relative mx-auto mt-2 max-w-[22rem] pt-6">
           <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
-          <div ref={rail} aria-hidden className="anat-rail mt-6 flex items-center gap-3 text-xs text-mute">
+          <div ref={rail} aria-hidden className="anat-rail flex items-center gap-3 text-xs text-mute">
             <span>Assembled</span>
             <span className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-line">
               <span className="absolute inset-0 origin-left bg-signal" style={{ transform: 'scaleX(var(--p, 0))' }} />
@@ -339,6 +430,7 @@ const DroneFilm = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

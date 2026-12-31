@@ -4,12 +4,12 @@ import { profile, SECTIONS } from '../data/content';
 const Header = ({ active, drone }: { active: string; drone: { off: boolean; toggle: () => void } | null }) => {
   const link = (id: string) => `tap inline-flex items-center font-display text-lg font-medium uppercase tracking-wide transition-colors hover:text-signal ${active === id ? 'text-signal' : 'text-mute'}`;
   return (
-    <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-ground/95">
+    <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-ground">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-ink focus:px-3 focus:py-1 focus:text-ground">
         Skip to content
       </a>
       <div className="mx-auto flex h-14 max-w-[85rem] items-center gap-6 px-5 md:h-16 md:px-10">
-        <a href="#home" className="tap flex min-w-0 items-center truncate font-display text-xl font-bold uppercase tracking-wide">{profile.name}</a>
+        <a href="#home" className="tap flex min-w-0 items-center truncate font-display text-xl font-bold uppercase tracking-wide max-[359px]:text-base max-[359px]:tracking-normal">{profile.name}</a>
         <nav aria-label="Sections" className="ml-auto hidden md:block">
           <ul className="flex gap-5 lg:gap-7">
             {SECTIONS.slice(1).map((s) => (

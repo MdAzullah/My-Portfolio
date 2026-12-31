@@ -8,7 +8,7 @@ import Projects from './components/Projects';
 import Contact from './components/Contact';
 import { profile, SECTIONS } from './data/content';
 import { heroLanded } from './lib/heroLanded';
-import { quietMoment } from './lib/quiet';
+import { drawLowerPart } from './lib/lowerPart';
 import { modest } from './lib/device';
 import { useActiveSection } from './hooks/useActiveSection';
 
@@ -26,14 +26,14 @@ const stored = () => {
 
 function App() {
   const active = useActiveSection(IDS);
-  // the drone needs a mouse to follow; it loads after the big drone has landed
+  // it follows the mouse, or the finger on touch screens; it loads after the big drone has landed
   const [canFly, setCanFly] = useState(false);
   const [off, setOff] = useState(stored);
+  useEffect(drawLowerPart, []);
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches || modest()) return;
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches || modest()) return;
     let here = true;
-    // the 3D code is large: it is fetched and started only once the visitor pauses, never mid-scroll
-    void heroLanded.then(() => quietMoment(1200)).then(() => here && setCanFly(true)); // visitors usually start scrolling right after the landing
+    void heroLanded.then(() => here && setCanFly(true));
     return () => {
       here = false;
     };
@@ -51,11 +51,12 @@ function App() {
       <Header active={active} drone={canFly ? { off, toggle } : null} />
       <main id="main">
         <Hero />
-        <About />
-        <Projects />
-        <Experience />
-        <Skills />
-        <Contact />
+        {/* each in its own Suspense: React brings them to life one at a time, after the top */}
+        <Suspense><About /></Suspense>
+        <Suspense><Projects /></Suspense>
+        <Suspense><Experience /></Suspense>
+        <Suspense><Skills /></Suspense>
+        <Suspense><Contact /></Suspense>
       </main>
       <footer className="bg-ink px-5 py-10 text-sm text-ground/70 md:px-10">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4">

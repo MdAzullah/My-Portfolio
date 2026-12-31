@@ -15,8 +15,8 @@ Portfolio of a UAV Systems Engineer: ArduPilot firmware, ROS 2 simulation, RTK G
 - **About:** a robot dog that walks and looks towards the cursor
 - **Projects:** a short film for each of the six projects
 - **Skills:** a robot arm that picks the chosen skill and sets it on the panel
-- **Cursor drone:** follows the mouse and locks onto links; "Land drone" in the menu switches it off
-- Works on phones, tablets and large screens, with lighter versions for slow connections and reduced motion
+- **Cursor drone:** follows the mouse, or your finger on touch screens, and locks onto links; "Land drone" in the menu switches it off
+- The same experience on phones, tablets and laptops: on small screens the drone stays in view while it comes apart, and the arm rides on a lift beside the skills. Lighter versions for data saver, 2G and reduced motion
 
 Built with React 18, TypeScript, Vite, Tailwind CSS and Three.js. The models and films are made in Blender.
 

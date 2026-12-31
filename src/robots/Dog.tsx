@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import * as THREE from 'three';
-import { calm, clamp, createStage, damp, floorShadow, hasMouse, whileVisible, type Stage } from './scene';
+import { calm, clamp, createStage, damp, whileVisible, type Pose, type Stage } from './scene';
 
 const L = 1.05; // thigh and shin length
 const LEGS = [
@@ -18,7 +17,7 @@ const Dog = ({ className }: { className?: string }) => {
     if (!cv) return;
     let stage: Stage | null = null;
     let stop = () => {};
-    let gone = false;
+    const gone = new AbortController();
     const mouse = { x: 0, y: 0, on: false };
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
@@ -26,18 +25,18 @@ const Dog = ({ className }: { className?: string }) => {
       mouse.y = e.clientY;
       mouse.on = true;
     };
+    let forget = 0;
+    const touch = (e: TouchEvent) => {
+      mouse.x = e.touches[0].clientX;
+      mouse.y = e.touches[0].clientY;
+      mouse.on = true;
+      clearTimeout(forget);
+      forget = window.setTimeout(() => (mouse.on = false), 3000); // then it goes back to its patrol
+    };
     const begin = async () => {
-      const s = await createStage(cv, 'dog');
-      if (gone) return s.dispose();
+      const s = await createStage(cv, 'dog', [0, 3.2, 10], gone.signal);
+      if (gone.signal.aborted) return s.dispose();
       stage = s;
-      const { dog, head } = s.joints;
-      const rig = new THREE.Group();
-      s.scene.add(rig);
-      rig.add(dog);
-      const shadow = floorShadow(3.4, 5.2);
-      rig.add(shadow);
-      s.camera.position.set(0, 3.2, 10);
-      s.camera.lookAt(0, 0, 0);
       let w = 0;
       let h = 0;
       let scale = 1;
@@ -52,10 +51,10 @@ const Dog = ({ className }: { className?: string }) => {
       ro.observe(cv);
       const st = { x: 0, v: 0, yaw: 0.9, phase: 0, gait: 0, headYaw: 0, headPitch: 0, patrol: 1 };
       const still = calm();
-      const pose = (dt: number, t: number) => {
+      const step = (dt: number, t: number) => {
         const r = cv.getBoundingClientRect();
         const half = Math.max(0.1, w / scale / 2 - 2.3);
-        const near = mouse.on && hasMouse() && mouse.y > r.top - 260 && mouse.y < r.bottom + 160;
+        const near = mouse.on && mouse.y > r.top - 260 && mouse.y < r.bottom + 160;
         const mx = (mouse.x - r.left - w / 2) / scale;
         if (!near && Math.abs(st.x - st.patrol * half) < 0.3) st.patrol *= -1;
         const goal = near ? clamp(mx, -half, half) : st.patrol * half;
@@ -69,13 +68,12 @@ const Dog = ({ className }: { className?: string }) => {
         // walking: side-on to the viewer; standing: turned towards the viewer
         const face = speed > 0.12 ? Math.sign(st.v) * 1.22 : clamp(Math.sign(st.yaw) * 0.85, -0.85, 0.85);
         st.yaw = damp(st.yaw, face, 3.4, dt);
-        rig.position.x = st.x;
-        rig.rotation.y = st.yaw;
-        rig.position.y = -1.55;
         const bob = still ? 0 : st.gait * 0.035 * Math.sin(st.phase * Math.PI * 4) + (1 - st.gait) * 0.02 * Math.sin(t * 1.8);
-        dog.position.y = STAND + 0.14 + bob;
-        dog.rotation.x = 0.02 * st.gait * Math.sin(st.phase * Math.PI * 4 + 1);
-        dog.rotation.z = 0.02 * st.gait * Math.sin(st.phase * Math.PI * 2);
+        const body = STAND + 0.14 + bob;
+        const pose: Pose = {
+          'rig.px': st.x, 'rig.py': -1.55, 'rig.ry': st.yaw,
+          'dog.py': body, 'dog.rx': 0.02 * st.gait * Math.sin(st.phase * Math.PI * 4 + 1), 'dog.rz': 0.02 * st.gait * Math.sin(st.phase * Math.PI * 2),
+        };
         for (const { id, phase } of LEGS) {
           const p = (st.phase + phase) % 1;
           const reach = (STRIDE / 2) * st.gait * clamp(speed / 1.2, 0.45, 1);
@@ -84,12 +82,12 @@ const Dog = ({ className }: { className?: string }) => {
           const q = down ? p * 2 : (p - 0.5) * 2;
           const z = (down ? 1 - 2 * q : -Math.cos(Math.PI * q)) * reach + (id[0] === 'F' ? 0.05 : -0.05);
           const lift = down ? 0 : Math.sin(Math.PI * q) * 0.34 * st.gait;
-          const y = -(dog.position.y - 0.04 - 0.1) + lift;
+          const y = -(body - 0.04 - 0.1) + lift;
           const d = Math.min(Math.hypot(z, y), 2 * L - 0.01);
           const knee = Math.PI - Math.acos(clamp((2 * L * L - d * d) / (2 * L * L), -1, 1));
           // rotation about +X takes "down" towards -Z; the knee bends the shin forward again
-          s.joints[`thigh${id}`].rotation.x = Math.atan2(-z, -y) + knee / 2;
-          s.joints[`calf${id}`].rotation.x = -knee;
+          pose[`thigh${id}.rx`] = Math.atan2(-z, -y) + knee / 2;
+          pose[`calf${id}.rx`] = -knee;
         }
         // head: look at the cursor, else ahead with a slow glance around
         let hy = still ? 0 : 0.25 * Math.sin(t * 0.7) * (1 - st.gait);
@@ -101,12 +99,16 @@ const Dog = ({ className }: { className?: string }) => {
         }
         st.headYaw = damp(st.headYaw, hy, 5, dt);
         st.headPitch = damp(st.headPitch, hp, 5, dt);
-        head.rotation.set(st.headPitch, st.headYaw, 0);
-        s.render();
+        pose['head.rx'] = st.headPitch;
+        pose['head.ry'] = st.headYaw;
+        s.draw(pose, drawn);
       };
-      pose(0.016, 0);
-      cv.style.opacity = '1';
-      const end = still ? () => {} : whileVisible(cv, pose);
+      let drawn: (() => void) | undefined = () => {
+        cv.style.opacity = '1';
+        drawn = undefined;
+      };
+      step(0.016, 0);
+      const end = still ? () => {} : whileVisible(cv, step);
       stop = () => {
         end();
         ro.disconnect();
@@ -117,13 +119,18 @@ const Dog = ({ className }: { className?: string }) => {
       if (!e.isIntersecting) return;
       io.disconnect();
       begin().catch(() => {}); // no WebGL or no network: the page works without the dog
-    }, { rootMargin: '600px' });
+    }, { rootMargin: '2000px' });
     io.observe(cv);
     window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('touchmove', touch, { passive: true });
     return () => {
-      gone = true;
+      gone.abort();
       io.disconnect();
+      clearTimeout(forget);
       window.removeEventListener('pointermove', move);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('touchmove', touch);
       stop();
       stage?.dispose();
     };

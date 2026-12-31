@@ -1,6 +1,6 @@
-import * as THREE from 'three';
-import { clamp, createStage, damp, floorShadow, whileVisible } from './scene';
+import { clamp, createStage, damp, whileVisible, type Pose } from './scene';
 
+const TILT = 0.16; // camera looks slightly down
 const LINK = 3; // upper arm and forearm, units
 const SHOULDER = 1.45; // height of the shoulder above the floor
 const TIP = 1.12; // wrist to finger tips: the box is held a little above the tips
@@ -12,21 +12,20 @@ export type ArmJob = {
   onMove: (p: Point) => void; // top centre of the held box
   onDrop: () => void;
 };
+/**
+ * Where the arm stands, in canvas pixels. With `lift` it rides on a carriage up and down beside the buttons (phones and tablets):
+ * `far` is the middle of the furthest box, `rest` the height where the carriage waits, `onLift` gets the carriage's floor height.
+ */
+export type ArmBase = Point & { lift?: { far: number; rest: number; onLift: (y: number) => void } };
 export type ArmHandle = { run: (job: ArmJob) => void; dispose: () => void };
 
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10); // no jerk at either end
 
 /** Robot arm drawn over the whole skills area. `base` gives the floor point it stands on, in canvas pixels. */
-export async function createArm(cv: HTMLCanvasElement, base: () => Point): Promise<ArmHandle> {
-  const s = await createStage(cv, 'arm');
-  const { arm, turret, upper, fore, hand, fingerA, fingerB, thumb } = s.joints;
-  const rig = new THREE.Group();
-  s.scene.add(rig);
-  rig.add(arm, floorShadow(4.2, 3.2));
-  const TILT = 0.16; // camera looks slightly down
-  const rest = { r: 2.1, y: 3.2 }; // waits just above the panel's slot; the height is set in the layout step
-  s.camera.position.set(0, 10 * Math.sin(TILT), 10 * Math.cos(TILT));
-  s.camera.lookAt(0, 0, 0);
+export async function createArm(cv: HTMLCanvasElement, base: () => ArmBase, signal: AbortSignal): Promise<ArmHandle> {
+  const s = await createStage(cv, 'arm', [0, 10 * Math.sin(TILT), 10 * Math.cos(TILT)], signal);
+  const RIDE = 2.7; // on the lift: height of the hand above the carriage
+  const rest = { r: 2.1, y: 3.2, lift: 0 }; // waits just above the panel's slot; the height is set in the layout step
   let w = 0;
   let h = 0;
   let scale = 1;
@@ -35,44 +34,54 @@ export async function createArm(cv: HTMLCanvasElement, base: () => Point): Promi
     w = cv.clientWidth;
     h = cv.clientHeight;
     b = base();
+    if (b.lift) {
+      scale = (b.x - b.lift.far) / 5.4;
+      rest.r = -3.4;
+      rest.lift = (b.y - b.lift.rest) / scale / Math.cos(TILT);
+      rest.y = rest.lift + RIDE + 0.7;
+      s.fit(w, h, scale);
+      return;
+    }
+    rest.r = 2.1;
+    rest.lift = 0;
     // big enough to reach the far corner of the button grid
     scale = Math.max(56, (Math.hypot(b.x - 90, b.y) + 20) / (2 * LINK + 0.35));
     s.fit(w, h, scale);
     rest.y = b.y / scale / Math.cos(TILT) - 0.5; // as high as the picture allows, wrist included
-    rig.position.set((b.x - w / 2) / scale, (h / 2 - b.y) / scale / Math.cos(TILT), 0);
   };
   size();
-  const ro = new ResizeObserver(size);
+  const ro = new ResizeObserver(() => {
+    size();
+    if (!plan.length) Object.assign(pos, aim(rest.r), { y: rest.y, lift: rest.lift });
+  });
   ro.observe(cv);
 
   // The hand is steered in arm coordinates: r sideways (negative: towards the buttons), y above the floor.
   const toArm = (p: Point) => ({ r: (p.x - b.x) / scale, y: (b.y - p.y) / scale / Math.cos(TILT) + TIP - 0.16 });
-  const pos = { yaw: 0, reach: rest.r, y: rest.y, grip: 0.3 };
-  const solve = () => {
-    const y = pos.y - SHOULDER;
+  /** The turret turns through the side that faces the viewer: 0 is right, -PI is left. */
+  const aim = (r: number) => ({ yaw: r < 0 ? -Math.PI : 0, reach: Math.max(Math.abs(r), 0.55) });
+  const pos = { ...aim(rest.r), y: rest.y, grip: 0.3, lift: rest.lift };
+  /** Joint values for the current hand position, and where that puts the top of a held box on screen. */
+  const solve = (): { pose: Pose; held: Point } => {
+    const y = pos.y - pos.lift - SHOULDER;
     const d = clamp(Math.hypot(pos.reach, y), 0.6, 2 * LINK - 0.02);
     const lean = Math.atan2(pos.reach, y);
     const bend = Math.acos(clamp(d / (2 * LINK), -1, 1));
     // rotation about -Z leans the links outwards; the elbow stays on top
-    upper.rotation.z = -(lean - bend);
-    fore.rotation.z = -2 * bend;
-    turret.rotation.y = pos.yaw;
-    hand.rotation.set(0, 0, 0);
-    hand.rotation.z = lean + bend; // cancels both links, so the hand always points straight down
-    hand.rotateY(-pos.yaw); // fingers always face the viewer
-    fingerA.rotation.x = fingerB.rotation.x = -pos.grip;
-    thumb.rotation.x = pos.grip;
-  };
-  const v = new THREE.Vector3();
-  const held = (): Point => {
-    hand.updateWorldMatrix(true, false);
-    v.setFromMatrixPosition(hand.matrixWorld);
-    v.y -= TIP - 0.16;
-    v.project(s.camera);
-    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    const pose: Pose = {
+      'rig.px': (b.x - w / 2) / scale, 'rig.py': (h / 2 - b.y) / scale / Math.cos(TILT) + pos.lift,
+      'shadow.py': b.lift ? -999 : 0, // no floor under the carriage
+      'turret.ry': pos.yaw, 'upper.rz': -(lean - bend), 'fore.rz': -2 * bend,
+      'hand.rz': lean + bend, // cancels both links, so the hand always points straight down
+      'hand.ry': -pos.yaw, // fingers always face the viewer
+      'fingerA.rx': -pos.grip, 'fingerB.rx': -pos.grip, 'thumb.rx': pos.grip,
+    };
+    const out = d * Math.sin(lean); // sideways from the turret axis; turning the turret brings part of it towards the viewer
+    const up = pos.lift + SHOULDER + d * Math.cos(lean) - TIP + 0.16;
+    return { pose, held: { x: b.x + out * Math.cos(pos.yaw) * scale, y: b.y - (up * Math.cos(TILT) + out * Math.sin(pos.yaw) * Math.sin(TILT)) * scale } };
   };
 
-  type Step = { yaw?: number; reach?: number; y?: number; grip?: number; s: number; done?: () => void };
+  type Step = { yaw?: number; reach?: number; y?: number; grip?: number; lift?: number; s: number; done?: () => void };
   let plan: Step[] = [];
   let start = { ...pos };
   let t = 0;
@@ -85,13 +94,30 @@ export async function createArm(cv: HTMLCanvasElement, base: () => Point): Promi
     holding = false;
     j.onDrop();
   };
-  /** The turret turns through the side that faces the viewer: 0 is right, -PI is left. */
-  const aim = (r: number) => ({ yaw: r < 0 ? -Math.PI : 0, reach: Math.max(Math.abs(r), 0.55) });
   const run = (j: ArmJob) => {
     finish(); // a new choice while busy: complete the old one at once
     job = j;
     const A = toArm(j.from);
     const B = toArm(j.to);
+    if (b.lift) {
+      const over = 0.75;
+      const at = (p: { r: number; y: number }) => ({ ...aim(p.r), y: p.y + over, lift: p.y - RIDE });
+      const ride = (from: number, to: number) => 0.5 + Math.min(0.9, Math.abs(from - to) * 0.07); // longer way, more time
+      plan = [
+        { ...at(A), grip: 0.5, s: ride(pos.lift, A.y - RIDE) },
+        { y: A.y, s: 0.28 },
+        { grip: 0.05, s: 0.16, done: () => { holding = true; j.onGrab(); } },
+        { y: A.y + over, s: 0.26 },
+        { ...at(B), s: ride(A.y, B.y) },
+        { y: B.y, s: 0.3 },
+        { grip: 0.5, s: 0.16, done: finish },
+        { y: B.y + over, s: 0.26 },
+        { ...aim(rest.r), y: rest.y, lift: rest.lift, grip: 0.3, s: ride(B.y - RIDE, rest.lift) },
+      ];
+      start = { ...pos };
+      t = 0;
+      return;
+    }
     const up = Math.min(Math.max(A.y, B.y, 3) + 0.55, rest.y + 0.05); // never past the top of the picture
     const near = Math.min(up, SHOULDER + Math.sqrt(Math.max(0.2, (2 * LINK - 0.1) ** 2 - A.r ** 2)));
     plan = [
@@ -113,7 +139,7 @@ export async function createArm(cv: HTMLCanvasElement, base: () => Point): Promi
     if (st) {
       t = Math.min(1, t + dt / st.s);
       const k = smooth(t);
-      for (const key of ['yaw', 'reach', 'y', 'grip'] as const) if (st[key] !== undefined) pos[key] = start[key] + (st[key]! - start[key]) * k;
+      for (const key of ['yaw', 'reach', 'y', 'grip', 'lift'] as const) if (st[key] !== undefined) pos[key] = start[key] + (st[key]! - start[key]) * k;
       if (t === 1) {
         plan.shift();
         start = { ...pos };
@@ -123,13 +149,15 @@ export async function createArm(cv: HTMLCanvasElement, base: () => Point): Promi
     } else {
       pos.y = damp(pos.y, rest.y + Math.sin(now * 1.1) * 0.05, 3, dt);
     }
-    solve();
-    if (holding && job) job.onMove(held());
-    s.render();
+    const { pose, held } = solve();
+    const floor = b.y - pos.lift * scale * Math.cos(TILT);
+    // the box moves once the hand has been drawn there, so the two stay together
+    s.draw(pose, () => {
+      if (holding && job) job.onMove(held);
+      b.lift?.onLift(floor);
+    });
   });
-  solve();
-  s.render();
-  cv.style.opacity = '1';
+  s.draw(solve().pose, () => (cv.style.opacity = '1'));
   return {
     run,
     dispose() {

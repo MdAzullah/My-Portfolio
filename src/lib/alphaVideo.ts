@@ -12,7 +12,7 @@ void main(){
   gl_FragColor = vec4(min(c, vec3(a)), a);
 }`;
 
-export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: AbortSignal): AlphaVideo {
+export function alphaVideo(canvas: HTMLCanvasElement, from: string | Promise<Blob>, signal: AbortSignal): AlphaVideo {
   const video = document.createElement('video');
   // the WebGL context is made only once the video has arrived, in an idle slot: creating it costs time the first page load should not pay
   let gl: WebGLRenderingContext | null = null;
@@ -33,11 +33,18 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const start = async () => {
-    await loadVideo(video, url, signal);
+    await loadVideo(video, from, signal);
     await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 500 }) : setTimeout(r, 0)));
-    if (signal.aborted || disposed) throw new Error('aborted'); // the flight was skipped meanwhile: no context needed
+    /** Lets the page draw and scroll between the slow steps; stops if the flight was skipped meanwhile. */
+    const pause = async () => {
+      await new Promise((r) => setTimeout(r, 0));
+      if (signal.aborted || disposed) throw new Error('aborted');
+    };
+    await pause();
     gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
     if (!gl) throw new Error('no WebGL');
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    await pause();
     const program = gl.createProgram()!;
     for (const [type, code] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
       const s = gl.createShader(type)!;
@@ -46,6 +53,7 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
       gl.attachShader(program, s);
     }
     gl.linkProgram(program);
+    do await pause(); while (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)); // the graphics card compiles meanwhile
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -56,6 +64,7 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    await pause();
     draw(); // the first, costly upload happens before the flight, not during it
   };
   return {

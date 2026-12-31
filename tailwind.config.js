@@ -17,7 +17,7 @@ export default {
       fontFamily: {
         // narrow fallbacks keep headings from overflowing while the web font is still loading
         display: ['"Barlow Condensed"', '"Roboto Condensed"', '"Arial Narrow"', 'sans-serif-condensed', 'sans-serif'],
-        body: ['Barlow', 'system-ui', 'sans-serif'],
+        body: ['Barlow', '"Barlow Fallback"', 'system-ui', 'sans-serif'],
       },
     },
   },

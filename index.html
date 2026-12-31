@@ -1,9 +1,38 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="scroll-behavior:auto">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" />
+    <script>
+      // Draw the top first and the sections below later (src/lib/lowerPart.ts), unless the page opens further down.
+      (function () {
+        var y = 0;
+        try { y = +sessionStorage.getItem('y') || 0; } catch (e) { /* storage blocked */ }
+        var again = (performance.getEntriesByType('navigation')[0] || {}).type !== 'navigate';
+        if (location.hash.length < 2 && !(again && y > 200)) document.documentElement.classList.add('top-first');
+        addEventListener('pagehide', function () { try { sessionStorage.setItem('y', String(scrollY)); } catch (e) { /* storage blocked */ } });
+      })();
+    </script>
+    <script>
+      // The arriving drone is the first thing people wait for: choose its side and start the download now, before the app's code arrives.
+      // Same rules as src/lib/device.ts. Used by src/components/DroneFilm.tsx.
+      (function () {
+        var c = navigator.connection || {}, slow = c.saveData || /2g$/.test(c.effectiveType || '');
+        if (slow || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.fetch) return;
+        var small = navigator.deviceMemory <= 2 || ((innerWidth < 768 || innerHeight < 500) && devicePixelRatio < 1.8);
+        var side = ['left', 'right', 'top', 'bottom'][Math.floor(Math.random() * 4)], born = performance.now();
+        var url = '%BASE_URL%drone/' + (small ? 'sm/' : 'lg/') + side + '.mp4';
+        var stop = window.AbortController ? new AbortController() : null;
+        var film = fetch(url, stop ? { signal: stop.signal } : {}).then(function (r) {
+          if (!r.ok || (r.headers.get('content-type') || '').indexOf('video')) throw new Error('flight ' + r.status);
+          return r.blob();
+        }).then(function (b) { return { blob: b, took: performance.now() - born }; });
+        film.catch(function () {});
+        window.__flight = { side: side, url: url, film: film, stop: function () { if (stop) stop.abort(); } };
+      })();
+    </script>
     <title>Mohammed Azizullah | UAV Systems Engineer</title>
     <meta name="theme-color" content="#E8EBEC" />
     <meta name="description" content="Mohammed Azizullah, UAV Systems Engineer Intern at Enord: ArduPilot firmware, ROS 2 simulation, RTK GPS navigation and flight-log analysis." />
@@ -14,16 +43,8 @@
     <meta name="twitter:image" content="https://github.com/MdAzullah.png" />
   </head>
   <body style="margin:0;background:#E8EBEC">
-    <!-- Instant first screen for slow networks (2G): plain HTML, replaced when the app loads.
-         Keep name, role and links in sync with src/data/content.ts. -->
-    <div id="root">
-      <div style="min-height:100vh;background:#E8EBEC;color:#14191C;font-family:system-ui,sans-serif;padding:7rem 1rem 2rem 3rem;box-sizing:border-box">
-        <p style="margin:0;font:700 clamp(2.6rem,9vw,6rem)/0.9 'Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:-0.01em">Mohammed Azizullah</p>
-        <p style="margin:1.25rem 0 0;color:#B53A06;font:500 1.5rem 'Barlow Condensed','Roboto Condensed','Arial Narrow',sans-serif;text-transform:uppercase">UAV Systems Engineer Intern at Enord</p>
-        <p style="margin:1.5rem 0 0;max-width:48ch;line-height:1.6;color:rgba(20,25,28,0.85)">I build and test UAV systems end to end: ArduPilot firmware on custom flight controllers, ROS 2 simulation, RTK GPS navigation and flight-log analysis.</p>
-        <p style="margin:2rem 0 0;line-height:2;color:#526068"><a style="color:#14191C" href="https://github.com/MdAzullah">GitHub</a> · <a style="color:#14191C" href="https://www.linkedin.com/in/mohammed-azizullah">LinkedIn</a> · <a style="color:#14191C;overflow-wrap:anywhere" href="mailto:mohammed.azizullah.eng@gmail.com">mohammed.azizullah.eng@gmail.com</a></p>
-      </div>
-    </div>
+    <!-- filled with the finished page by prerender() in vite.config.ts, so the first thing on screen is the real design -->
+    <div id="root"><!--page--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
