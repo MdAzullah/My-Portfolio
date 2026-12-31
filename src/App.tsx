@@ -25,11 +25,11 @@ const stored = () => {
 
 function App() {
   const active = useActiveSection(IDS);
-  // the drone needs a mouse to follow; it loads after the big drone has landed
+  // it follows the mouse, or the finger on touch screens; it loads after the big drone has landed
   const [canFly, setCanFly] = useState(false);
   const [off, setOff] = useState(stored);
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches || modest()) return;
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches || modest()) return;
     let here = true;
     void heroLanded.then(() => here && setCanFly(true));
     return () => {

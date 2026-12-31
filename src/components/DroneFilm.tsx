@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BASE } from '../data/content';
 import anchors from '../data/droneAnchors.json';
 import { markLanded } from '../lib/heroLanded';
@@ -120,7 +120,7 @@ class Clip {
 
 const DroneFilm = () => {
   const [still] = useState(wantsStill);
-  const [size] = useState(() => (window.innerWidth < 768 || window.innerHeight < 500 || modest() ? 'sm' : 'lg'));
+  const [size] = useState(() => (modest() || (Math.min(window.innerWidth, window.innerHeight) < 768 && window.devicePixelRatio < 1.8) ? 'sm' : 'lg'));
   const dir = `${BASE}drone/${size}`;
   const box = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -148,7 +148,10 @@ const DroneFilm = () => {
         const x = `${a[0] + (b[0] - a[0]) * k}%`;
         const y = `${a[1] + (b[1] - a[1]) * k}%`;
         for (const s of line.children) {
-          if (s.tagName === 'circle') {
+          if (s.tagName === 'text') {
+            s.setAttribute('x', x);
+            s.setAttribute('y', y);
+          } else if (s.tagName === 'circle') {
             s.setAttribute('cx', x);
             s.setAttribute('cy', y);
           } else {
@@ -180,6 +183,8 @@ const DroneFilm = () => {
     const land = document.createElement('video');
     const anat = new Clip(`${dir}/anat`, ANAT, abort.signal);
     const pin = root.closest<HTMLElement>('.hero-pin')!;
+    const lane = root.closest<HTMLElement>('.film-track')!;
+    const held = lane.firstElementChild as HTMLElement;
 
     // refreshed further down the page: no arrival, the drone already stands on the pad
     let stage: 'wait' | 'fly' | 'land' | 'scroll' = 'wait';
@@ -202,9 +207,12 @@ const DroneFilm = () => {
     };
     /** Anatomy position asked for by the scroll, 0 to 1. */
     const wanted = () => {
+      // phones and tablets: the picture alone is held on screen while its track scrolls past
+      const run = lane.offsetHeight - held.offsetHeight;
+      if (run > 300) return clamp((held.getBoundingClientRect().top - lane.getBoundingClientRect().top - 20) / (run * 0.8));
       const hold = pin.offsetHeight - window.innerHeight;
       if (hold > 400) return clamp((window.scrollY - 60) / (hold * 0.74)); // the rest of the hold is for reading the labels
-      const r = root.getBoundingClientRect(); // phones: as the picture travels up the screen
+      const r = root.getBoundingClientRect(); // no hold: as the picture travels up the screen
       return clamp((window.innerHeight * 0.7 - (r.top + r.height / 2)) / (window.innerHeight * 0.34));
     };
     /** The drone on the pad, taken apart by the scroll from here on. */
@@ -333,23 +341,26 @@ const DroneFilm = () => {
   }, [still, dir, size]);
 
   return (
-    <div className="relative min-w-0">
+    <div className="film-track relative min-w-0">
+      <div className="film-hold">
       <div ref={box} className="drone-film relative mx-auto aspect-[6/5] w-full" role="group" aria-label="Quadcopter on a landing pad and its parts (illustrative 3D model)">
         <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" />
         {!still && <img ref={shade} src={`${dir}/plates/001.webp`} alt="" className="film-layer opacity-0" />}
         <canvas ref={main} aria-hidden className="film-layer" />
-        <svg className="absolute inset-0 hidden size-full md:block" aria-hidden>
-          {LABELS.map((l) => (
+        <svg className="absolute inset-0 size-full" aria-hidden>
+          {LABELS.map((l, i) => (
             <g key={l.part} data-lead={l.part} style={{ opacity: 0 }}>
-              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} />)}
-              <circle r="3.5" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
+              {[['#E8EAEC', 2.6], ['#526068', 1]].map(([color, w]) => <line key={w} x1={`${l.right ? l.x - 24 : l.x + (l.part === 'motor' ? 9 : 21)}%`} y1={`${l.y + (l.part === 'motor' ? 8.5 : 2.4)}%`} stroke={color as string} strokeWidth={w} className="hidden md:block" />)}
+              <circle className="[r:8.5px] md:[r:3.5px]" fill="#FF6A13" stroke="#E8EAEC" strokeWidth="1.5" />
+              <text className="md:hidden" textAnchor="middle" dy="4" fontSize="12" fontWeight="700" fill="#14191C">{i + 1}</text>
             </g>
           ))}
         </svg>
-        <ul className="hidden md:block">
-          {LABELS.map((l) => (
-            <li key={l.part} data-part={l.part} className={`absolute ${l.right ? 'right-0 text-right' : 'left-0'}`} style={{ top: `${l.y}%`, opacity: 0 }}>
-              <span className="block font-display text-lg font-semibold uppercase leading-tight">{l.name}</span>
+        <ul className="film-parts absolute inset-x-0 top-full mt-14 grid grid-cols-2 gap-x-4 gap-y-3 md:static md:mt-0 md:block">
+          {LABELS.map((l, i) => (
+            <li key={l.part} data-part={l.part} className={`relative pl-7 md:absolute md:pl-0 ${l.right ? 'md:right-0 md:text-right' : 'md:left-0'}`} style={{ '--y': `${l.y}%`, opacity: 0 } as CSSProperties}>
+              <span aria-hidden className="absolute left-0 top-0.5 flex size-5 items-center justify-center rounded-full bg-safety text-xs font-bold md:hidden">{i + 1}</span>
+              <span className="block font-display text-base font-semibold uppercase leading-tight md:text-lg">{l.name}</span>
               <span className="block text-sm leading-tight text-mute">{l.note}</span>
             </li>
           ))}
@@ -357,7 +368,7 @@ const DroneFilm = () => {
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
       {!still && (
-        <div className="relative mx-auto mt-2 hidden max-w-[22rem] pt-6 md:block">
+        <div className="relative mx-auto mt-2 max-w-[22rem] pt-6">
           <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
           <div ref={rail} aria-hidden className="anat-rail flex items-center gap-3 text-xs text-mute">
             <span>Assembled</span>
@@ -369,6 +380,7 @@ const DroneFilm = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

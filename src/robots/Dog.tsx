@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { calm, clamp, createStage, damp, hasMouse, whileVisible, type Pose, type Stage } from './scene';
+import { calm, clamp, createStage, damp, whileVisible, type Pose, type Stage } from './scene';
 
 const L = 1.05; // thigh and shin length
 const LEGS = [
@@ -25,6 +25,14 @@ const Dog = ({ className }: { className?: string }) => {
       mouse.y = e.clientY;
       mouse.on = true;
     };
+    let forget = 0;
+    const touch = (e: TouchEvent) => {
+      mouse.x = e.touches[0].clientX;
+      mouse.y = e.touches[0].clientY;
+      mouse.on = true;
+      clearTimeout(forget);
+      forget = window.setTimeout(() => (mouse.on = false), 3000); // then it goes back to its patrol
+    };
     const begin = async () => {
       const s = await createStage(cv, 'dog', [0, 3.2, 10], gone.signal);
       if (gone.signal.aborted) return s.dispose();
@@ -46,7 +54,7 @@ const Dog = ({ className }: { className?: string }) => {
       const step = (dt: number, t: number) => {
         const r = cv.getBoundingClientRect();
         const half = Math.max(0.1, w / scale / 2 - 2.3);
-        const near = mouse.on && hasMouse() && mouse.y > r.top - 260 && mouse.y < r.bottom + 160;
+        const near = mouse.on && mouse.y > r.top - 260 && mouse.y < r.bottom + 160;
         const mx = (mouse.x - r.left - w / 2) / scale;
         if (!near && Math.abs(st.x - st.patrol * half) < 0.3) st.patrol *= -1;
         const goal = near ? clamp(mx, -half, half) : st.patrol * half;
@@ -114,10 +122,15 @@ const Dog = ({ className }: { className?: string }) => {
     }, { rootMargin: '3500px' });
     io.observe(cv);
     window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('touchmove', touch, { passive: true });
     return () => {
       gone.abort();
       io.disconnect();
+      clearTimeout(forget);
       window.removeEventListener('pointermove', move);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('touchmove', touch);
       stop();
       stage?.dispose();
     };

@@ -36,6 +36,10 @@
   .target i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2.5px 2.5px; }
   .target i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2.5px 2.5px 0; }
 
+  /* lift of the robot arm beside the skills list: a rail and the platform that rides on it; placed by Skills.tsx */
+  .arm-rail { width: 10px; margin-left: -5px; border-inline: 2px solid #9AA5AA; background: repeating-linear-gradient(#C3CBCE 0 5px, #E8EBEC 5px 10px); }
+  .arm-carriage { height: 10px; margin-top: -2px; border-radius: 3px; background: #2A3237; border-bottom: 3px solid #FF6A13; box-shadow: 0 10px 14px -6px rgba(20, 25, 28, 0.45); }
+
   /* finger-sized links on touch screens, without moving the layout */
   @media (pointer: coarse) { .tap { min-height: 2.75rem; margin-block: -0.4rem; } }
   /* phones held sideways: text and drone side by side */
@@ -44,9 +48,15 @@
     .hero-grid { grid-template-columns: 1fr 1fr; }
     .hero-grid h1 { font-size: 2.6rem; }
     .hero-stage .drone-film { max-width: none; }
+    .hero-grid h1 + p { margin-top: 0.5rem; font-size: 1.25rem; }
+    .hero-grid h1 ~ p:nth-of-type(2) { display: none; } /* the same line is in About */
+    .hero-grid h1 ~ p:nth-of-type(3) { margin-top: 0.5rem; font-size: 0.95rem; line-height: 1.45; }
+    .hero-grid h1 ~ div { margin-top: 0.75rem; }
+    .hero-grid h1 ~ div .btn-primary, .hero-grid h1 ~ div .btn-secondary { padding-block: 0.5rem; }
+    .hero-grid h1 ~ ul { margin-top: 0.5rem; }
     .drone-film svg, .drone-film ul { display: none; }
   }
-  .hero-stage { background: #E8EAEC; } /* flat on purpose: the drone frames carry this colour at their edges */
+  .hero-stage { background: #E8EAEC; overflow: clip; } /* flat on purpose: the drone frames carry this colour at their edges */
   /* never taller than the window */
   .drone-film { max-width: calc((100svh - 9rem) * 1.2); }
   .film-layer {
@@ -58,9 +68,20 @@
     mask-composite: intersect;
   }
   .drone-film li { will-change: opacity, transform; }
+  @media (min-width: 768px) { .drone-film li { top: var(--y); } }
+  /* phones and tablets: the drone stays on screen while scrolling takes it apart, its part names below it */
+  @media (max-width: 1023px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+    .film-track::after { content: ''; display: block; height: 1500px; }
+    .film-hold { position: sticky; top: max(6.5rem, calc(50svh - 45vw - 5rem)); }
+  }
+  @media (max-width: 767px) { .film-hold { padding-bottom: 11.5rem; } }
   /* the hero is held still while scrolling takes the drone apart: about 18 wheel steps, then 6 more to read the labels */
   @media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
     .hero-pin { height: calc(100svh + 2400px); }
+    .hero-stage { position: sticky; top: 0; }
+  }
+  @media (min-width: 600px) and (max-width: 1023px) and (min-height: 340px) and (max-height: 599px) and (prefers-reduced-motion: no-preference) {
+    .hero-pin { height: calc(100svh + 1400px); }
     .hero-stage { position: sticky; top: 0; }
   }
 }

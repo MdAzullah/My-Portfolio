@@ -23,6 +23,7 @@ function floorShadow(width: number, depth: number) {
   map.needsUpdate = true;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
+  m.name = 'shadow';
   return m;
 }
 

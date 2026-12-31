@@ -4,7 +4,7 @@ import DroneFilm from './DroneFilm';
 
 const Hero = () => (
   <section id="home" aria-labelledby="home-title" className="hero-pin relative">
-    <div className="hero-stage flex min-h-[100svh] items-center overflow-hidden px-5 pb-10 pt-28 md:px-10 md:pt-20">
+    <div className="hero-stage flex min-h-[100svh] items-center px-5 pb-10 pt-28 md:px-10 md:pt-20">
       <div className="hero-grid mx-auto grid w-full max-w-7xl items-center gap-8 lg:grid-cols-[1fr_1.35fr] lg:gap-6">
         <div className="relative min-w-0">
           <h1 id="home-title" className="font-display text-[clamp(2.9rem,6.6vw,5.75rem)] font-bold uppercase leading-[0.9] tracking-tight [overflow-wrap:anywhere]">

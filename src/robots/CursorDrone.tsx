@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { createStage, damp, clamp, type Pose, type Stage } from './scene';
+import { createStage, damp, clamp, hasMouse, type Pose, type Stage } from './scene';
 
-const SIZE = 190; // canvas side in px
-const OFF = { x: 92, y: -78 }; // where it hovers relative to the cursor: beside it, never on what is being read
+const TOUCH = !hasMouse();
+const SMALL = TOUCH && Math.min(window.innerWidth, window.innerHeight) < 400;
+const SIZE = SMALL ? 100 : TOUCH ? 128 : 190; // canvas side in px
+const OFF = TOUCH ? { x: 62, y: -74 } : { x: 92, y: -78 }; // where it hovers relative to the cursor: beside it, never on what is being read
 const LOCK = 'a, button, input, textarea, [data-lock]';
 
 /** Small drone that flies after the cursor, and a target marker that locks onto links, buttons and cards. */
@@ -33,6 +35,29 @@ const CursorDrone = () => {
       m.over = (e.target as Element | null)?.closest?.(LOCK) ?? null;
     };
     const leave = () => (m.on = false);
+    // touch: it flies to the finger, also while scrolling, and goes back to its corner afterwards
+    let home = 0;
+    const touch = (e: TouchEvent) => {
+      const f = e.touches[0];
+      if (!f) return;
+      clearTimeout(home);
+      if (!m.on) {
+        t.x = f.clientX;
+        t.y = f.clientY;
+      }
+      m.x = f.clientX;
+      m.y = f.clientY;
+      m.on = true;
+      if (e.type === 'touchstart') m.over = (e.target as Element | null)?.closest?.(LOCK) ?? null;
+      else m.over = null;
+    };
+    const lift = () => (home = window.setTimeout(leave, 1600));
+    let scrolled = window.scrollY;
+    /** The page rushing past pushes the resting drone a little, so it tilts and settles again. */
+    const drag = () => {
+      if (TOUCH && !m.on) p.vy -= clamp((window.scrollY - scrolled) * 5, -260, 260);
+      scrolled = window.scrollY;
+    };
     let last = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -43,8 +68,8 @@ const CursorDrone = () => {
       const W = window.innerWidth;
       const H = window.innerHeight;
       // stay on screen: hover on the other side of the cursor near the right and top edges
-      const gx = m.on ? m.x + (m.x + OFF.x + 70 > W ? -OFF.x : OFF.x) : W - 80;
-      const gy = m.on ? (m.y + OFF.y < 110 ? m.y + 88 : m.y + OFF.y) : H - 90;
+      const gx = m.on ? m.x + (m.x + OFF.x + 70 > W ? -OFF.x : OFF.x) : W - (SMALL ? 42 : TOUCH ? 56 : 80);
+      const gy = m.on ? (m.y + OFF.y < 110 ? m.y + 88 : m.y + OFF.y) : H - (SMALL ? 40 : TOUCH ? 64 : 90);
       const bob = Math.sin(now / 620) * 5;
       const ax = (gx - p.x) * 26 - p.vx * 8.6;
       const ay = (gy + bob - p.y) * 26 - p.vy * 8.6;
@@ -88,12 +113,23 @@ const CursorDrone = () => {
       if (!document.hidden && stage) raf = requestAnimationFrame(tick);
     };
     window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('touchmove', touch, { passive: true });
+    window.addEventListener('touchend', lift, { passive: true });
+    window.addEventListener('touchcancel', lift, { passive: true });
+    window.addEventListener('scroll', drag, { passive: true });
     document.documentElement.addEventListener('pointerleave', leave);
     document.addEventListener('visibilitychange', vis);
     return () => {
       gone.abort();
       cancelAnimationFrame(raf);
+      clearTimeout(home);
       window.removeEventListener('pointermove', move);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('touchmove', touch);
+      window.removeEventListener('touchend', lift);
+      window.removeEventListener('touchcancel', lift);
+      window.removeEventListener('scroll', drag);
       document.documentElement.removeEventListener('pointerleave', leave);
       document.removeEventListener('visibilitychange', vis);
       stage?.dispose();
