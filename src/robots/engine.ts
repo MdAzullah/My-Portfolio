@@ -27,8 +27,11 @@ function floorShadow(width: number, depth: number) {
   return m;
 }
 
-export async function createEngine(canvas: HTMLCanvasElement | OffscreenCanvas, { model, url, dpr, camera: eye }: StageOptions): Promise<Engine> {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+/** Download and unpack only; does not touch the graphics card, so it may run while the big drone is flying. */
+export const loadModel = (url: string) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+
+export async function createEngine(canvas: HTMLCanvasElement | OffscreenCanvas, { model, dpr, camera: eye }: StageOptions, loaded: ReturnType<typeof loadModel>): Promise<Engine> {
+  const gltf = await loaded;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.debug.checkShaderErrors = false; // asking for errors makes the browser wait for the graphics card
   renderer.setPixelRatio(dpr);

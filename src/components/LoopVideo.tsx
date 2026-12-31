@@ -15,14 +15,20 @@ const LoopVideo = ({ name, alt }: { name: string; alt: string }) => {
     }, { rootMargin: '1800px' });
     near.observe(v);
     if (reducedMotion() || verySlow()) return () => near.disconnect();
+    let look = 0; // films only start when the visitor stays, not while scrolling past
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) v.play().catch(() => {}); // blocked autoplay (battery saver): the poster stays
-      else v.pause();
+      clearTimeout(look);
+      if (e.isIntersecting) look = window.setTimeout(() => v.play().catch(() => {}), 350); // blocked autoplay (battery saver): the poster stays
+      else {
+        v.pause();
+        if (v.networkState === v.NETWORK_LOADING && v.readyState < 3) v.load(); // scrolled past: stop the download, others need the line
+      }
     }, { threshold: 0.25 });
     io.observe(v);
     return () => {
       near.disconnect();
       io.disconnect();
+      clearTimeout(look);
     };
   }, [name]);
   return (

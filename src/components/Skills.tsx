@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { skills } from '../data/content';
+import { BASE, skills } from '../data/content';
 import type { ArmHandle, Point } from '../robots/Arm';
 import { modest, reducedMotion } from '../lib/device';
 import Section from './Section';
@@ -29,6 +29,7 @@ const Skills = () => {
   const arm = useRef<ArmHandle | null>(null);
   const carriage = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
+  const still = useRef<HTMLImageElement>(null);
   const [hasArm] = useState(withArm);
   const s = skills[docked];
 
@@ -37,46 +38,51 @@ const Skills = () => {
     const cv = canvas.current;
     if (!el || !cv || !hasArm) return;
     const gone = new AbortController();
+    /** Phones and tablets: puts rail, platform and the still picture of the arm in place, and tells the live arm where to stand. */
+    const placeLift = () => {
+      const c = cv.getBoundingClientRect();
+      const r = stand.current!.getBoundingClientRect();
+      const box = el.querySelector('li')!.getBoundingClientRect();
+      const x = Math.min(r.left + r.width * 0.68, r.left + 190) - c.left;
+      const far = box.left + box.width / 2 - c.left;
+      const unit = (x - far) / 5.4; // same scale as in Arm.ts
+      const rest = r.top + r.height * 0.5 - c.top;
+      const top = r.top - c.top;
+      const end = dock.current!.getBoundingClientRect().top - c.top + unit * 1.8 + 12; // lowest stop: at the panel's slot
+      const px = (n: number) => `${n}px`;
+      const onLift = (y: number) => {
+        if (carriage.current) carriage.current.style.transform = `translateY(${y}px)`;
+        if (still.current) still.current.style.display = 'none'; // the live arm is there now
+      };
+      Object.assign(carriage.current!.style, { left: px(x), width: px(unit * 2.5), marginLeft: px(unit * -1.25) });
+      Object.assign(rail.current!.style, { left: px(x), top: px(top), height: px(end - top) });
+      if (!arm.current) {
+        carriage.current!.style.transform = `translateY(${rest}px)`;
+        Object.assign(still.current!.style, { left: px(x - unit * 4.5), top: px(rest - unit * 4.85), width: px(unit * 5.8) }); // measured on the picture
+      }
+      return { x, y: r.bottom - c.top, lift: { far, rest, onLift } };
+    };
+    const ro = new ResizeObserver(() => {
+      if (!wide() && !arm.current) placeLift(); // the live arm follows size changes by itself
+    });
+    ro.observe(el);
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
       import('../robots/Arm').then(({ createArm }) => createArm(cv, () => {
         const c = cv.getBoundingClientRect();
         const r = stand.current!.getBoundingClientRect();
-        if (!wide()) {
-          const box = el.querySelector('li')!.getBoundingClientRect();
-          const x = Math.min(r.left + r.width * 0.68, r.left + 190) - c.left;
-          const far = box.left + box.width / 2 - c.left;
-          const unit = (x - far) / 5.4; // same scale as in Arm.ts
-          if (carriage.current && rail.current) {
-            Object.assign(carriage.current.style, { left: `${x}px`, width: `${unit * 2.5}px`, marginLeft: `${unit * -1.25}px` });
-            const top = r.top - c.top;
-            const end = dock.current!.getBoundingClientRect().top - c.top + unit * 1.8 + 12; // lowest stop: at the panel's slot
-            Object.assign(rail.current.style, { left: `${x}px`, top: `${top}px`, height: `${end - top}px` });
-          }
-          return {
-            x, y: r.bottom - c.top,
-            lift: {
-              far,
-              rest: r.top + r.height * 0.5 - c.top,
-              onLift: (y) => {
-                if (carriage.current) carriage.current.style.transform = `translateY(${y}px)`;
-              },
-            },
-          };
-        }
+        if (!wide()) return placeLift();
         return { x: r.left + r.width / 2 - c.left, y: r.bottom - c.top - 26 };
       }, gone.signal)).then((a) => {
         if (gone.signal.aborted) a.dispose();
-        else {
-          arm.current = a;
-          if (carriage.current) carriage.current.parentElement!.style.opacity = '1';
-        }
+        else arm.current = a;
       }).catch(() => {});
     }, { rootMargin: '2500px' });
     io.observe(el);
     return () => {
       gone.abort();
+      ro.disconnect();
       io.disconnect();
       arm.current?.dispose();
       arm.current = null;
@@ -171,16 +177,17 @@ const Skills = () => {
           </div>
         </div>
         <div aria-hidden className={`pointer-events-none absolute -inset-x-5 -top-24 bottom-0 z-10 md:inset-x-0 lg:-top-44 ${hasArm ? '' : 'hidden'}`}>
-          <div className="absolute inset-0 opacity-0 transition-opacity duration-700 lg:hidden">
+          <div className="absolute inset-0 lg:hidden">
             <div ref={rail} className="arm-rail absolute" />
             <div ref={carriage} className="arm-carriage absolute left-0 top-0" />
+            <img ref={still} src={`${BASE}robots/arm.webp`} alt="" width={696} height={624} decoding="async" className="absolute h-auto max-w-none" />
           </div>
           {held !== null && (
             <div ref={ghost} className="absolute left-0 top-0" style={{ width: ghostAt.current.w }}>
               <span className={`${BOX} bg-ink text-ground shadow-[0_18px_30px_-12px_rgba(20,25,28,0.55)]`}>{skills[held].name}</span>
             </div>
           )}
-          <canvas ref={canvas} className="absolute inset-0 size-full opacity-0 transition-opacity duration-700" />
+          <canvas ref={canvas} className="absolute inset-0 size-full opacity-0 lg:transition-opacity lg:duration-700" />
         </div>
       </div>
     </Section>

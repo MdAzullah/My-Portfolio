@@ -4,7 +4,8 @@ import anchors from '../data/droneAnchors.json';
 import { heroLanded, markLanded } from '../lib/heroLanded';
 import { alphaVideo } from '../lib/alphaVideo';
 import { fetchVideo, loadVideo } from '../lib/loadVideo';
-import { smallPictures, reducedMotion, verySlow } from '../lib/device';
+import { prepareRobots } from '../robots/scene';
+import { modest, smallPictures, reducedMotion, verySlow } from '../lib/device';
 
 /**
  * Hero drone, rendered in Blender (Portfolio-3D/film2.py):
@@ -29,8 +30,11 @@ const LABELS = [
   { part: 'battery', name: 'Power', note: 'Battery and distribution', at: 60, x: 0, y: 72, right: false },
   { part: 'camera', name: 'Camera', note: 'Stabilised gimbal', at: 70, x: 100, y: 72, right: true },
 ] as const;
-type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }> };
+type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }>; stop: () => void };
 const track = anchors as Record<string, number[][]>;
+
+/** The robots' files go before the bulk of the take-apart pictures; never waits longer than 6 s. */
+const robotsLoaded = () => (modest() ? Promise.resolve() : Promise.race([prepareRobots(), new Promise<void>((r) => setTimeout(r, 6000))]));
 
 /** Show one still picture in place of the film. */
 const wantsStill = () => reducedMotion() || verySlow();
@@ -77,6 +81,7 @@ class Clip {
       order.forEach((i) => asked.add(i));
       await this.fetchThese(order, lanes);
       await heroLanded;
+      await robotsLoaded();
     }
   }
   private async fetchThese(order: number[], lanes: number) {
@@ -197,7 +202,8 @@ const DroneFilm = () => {
     const land = document.createElement('video');
     // one after the other: the landing downloads while the drone is already flying
     let touchdown = false;
-    const landing = film.then(({ blob, took }) => fetchVideo(`${dir}/land.mp4`, abort.signal).then((b) => ({ b, blob, took })));
+    const skip = new AbortController();
+    const landing = film.then(({ blob, took }) => fetchVideo(`${dir}/land.mp4`, skip.signal).then((b) => ({ b, blob, took })));
     const landLoaded = loadVideo(land, landing.then((l) => l.b), abort.signal);
     const anat = new Clip(`${dir}/anat`, ANAT, abort.signal);
     const pin = root.closest<HTMLElement>('.hero-pin')!;
@@ -217,6 +223,8 @@ const DroneFilm = () => {
     let raf = 0;
     let last = 0;
     let visible = true;
+    let seen = false;
+    let below = 0; // how far the page was scrolled when the pad came into view
 
     cv.width = size === 'lg' ? 1000 : 640;
     cv.height = Math.round((cv.width * 5) / 6);
@@ -230,7 +238,7 @@ const DroneFilm = () => {
       const run = lane.offsetHeight - held.offsetHeight;
       if (run > 300) return clamp((held.getBoundingClientRect().top - lane.getBoundingClientRect().top - 20) / (run * 0.8));
       const hold = pin.offsetHeight - window.innerHeight;
-      if (hold > 400) return clamp((window.scrollY - 60) / (hold * 0.74)); // the rest of the hold is for reading the labels
+      if (hold > 400 && window.innerWidth >= 600) return clamp((window.scrollY - 60) / (hold * 0.74)); // the rest of the hold is for reading the labels
       const r = root.getBoundingClientRect(); // no hold: as the picture travels up the screen
       return clamp((window.innerHeight * 0.7 - (r.top + r.height / 2)) / (window.innerHeight * 0.34));
     };
@@ -240,15 +248,20 @@ const DroneFilm = () => {
       markLanded();
       pl.style.visibility = 'hidden';
       fly.dispose();
-      void anat.load();
+      if (flight === 'loading' || !touchdown) {
+        // skipped before it was complete: free the line for what is on screen now
+        early?.stop();
+        skip.abort();
+        void robotsLoaded().then(() => anat.load());
+      } else void anat.load();
     };
     const tick = (now: number) => {
       raf = 0;
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
-      const hurry = window.scrollY > 40 ? 2.4 : 1; // already scrolling: land quickly
+      const hurry = window.scrollY - below > 40 + below ? 2.4 : 1; // already scrolling: land quickly
       if (stage === 'wait') {
-        if (window.scrollY > window.innerHeight * 0.6 || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
+        if (window.scrollY > window.innerHeight * 0.6 + below || flight === 'failed' || (flight === 'loading' && now - born > PATIENCE)) settle();
         else if (flight === 'ready') {
           // start just outside the edge of the window
           const r = root.getBoundingClientRect();
@@ -336,6 +349,7 @@ const DroneFilm = () => {
       spare.width = spare.height = 16;
       spare.getContext('2d')?.drawImage(land, 0, 0, 16, 16);
       touchdown = true;
+      if (!modest()) void prepareRobots(); // they download during the flight
       void anat.load(4); // the take-apart pictures arrive during the flight, ready for the first scroll
     }, () => {}); // lost: after hovering, the drone is simply on the pad
     Promise.all([fly.ready, film]).then(async ([, { took }]) => {
@@ -351,7 +365,13 @@ const DroneFilm = () => {
     }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
-      if (!visible && stage !== 'scroll') {
+      if (visible && !seen) {
+        seen = true;
+        below = window.scrollY;
+      }
+      if (!visible && !seen && window.scrollY < 40) {
+        markLanded(); // short screen: the pad is below the edge. The flight waits until it is scrolled into view, the robots do not
+      } else if (!visible && stage !== 'scroll') {
         land.pause();
         settle(); // left before the landing, e.g. through the menu: the robots further down must not wait for it
       }
@@ -361,6 +381,7 @@ const DroneFilm = () => {
     place(0);
     return () => {
       abort.abort();
+      skip.abort();
       io.disconnect();
       cancelAnimationFrame(raf);
       fly.dispose();

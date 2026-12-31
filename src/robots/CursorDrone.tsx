@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { BASE } from '../data/content';
 import { createStage, damp, clamp, hasMouse, type Pose, type Stage } from './scene';
 
 const TOUCH = !hasMouse();
@@ -12,6 +13,7 @@ const CursorDrone = () => {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const mark = useRef<HTMLDivElement>(null);
+  const still = useRef<HTMLImageElement>(null); // flies until the live model is ready
   useEffect(() => {
     const el = box.current;
     const cv = canvas.current;
@@ -19,6 +21,10 @@ const CursorDrone = () => {
     if (!el || !cv || !tg) return;
     let stage: Stage | null = null;
     let raf = 0;
+    let first: (() => void) | undefined = () => {
+      if (still.current) still.current.style.display = 'none';
+      first = undefined;
+    };
     const gone = new AbortController();
     const m = { x: 0, y: 0, on: false, over: null as Element | null };
     const p = { x: window.innerWidth + 120, y: 160, vx: 0, vy: 0, roll: 0, pitch: 0, yaw: -0.5, spin: 0 };
@@ -61,8 +67,6 @@ const CursorDrone = () => {
     let last = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const s = stage;
-      if (!s) return;
       const dt = last ? Math.min((now - last) / 1000, 0.04) : 0.016;
       last = now;
       const W = window.innerWidth;
@@ -85,7 +89,7 @@ const CursorDrone = () => {
       p.spin += dt * 46;
       const pose: Pose = { 'drone.rx': 0.1 + p.pitch, 'drone.ry': p.yaw, 'drone.rz': p.roll };
       for (let i = 0; i < 4; i++) pose[`prop${i}.ry`] = (i % 2 ? -1 : 1) * p.spin + i;
-      s.draw(pose);
+      stage?.draw(pose, first);
       el.style.transform = `translate3d(${p.x - SIZE / 2}px, ${p.y - SIZE / 2}px, 0)`;
       // target marker
       const r = m.on && m.over?.isConnected ? m.over.getBoundingClientRect() : null;
@@ -105,12 +109,12 @@ const CursorDrone = () => {
       if (gone.signal.aborted) return s.dispose();
       stage = s;
       s.fit(SIZE, SIZE, SIZE / 9.2);
-      raf = requestAnimationFrame(tick);
-    }).catch(() => {});
+    }).catch(() => {}); // the picture keeps flying
+    raf = requestAnimationFrame(tick);
     const vis = () => {
       cancelAnimationFrame(raf);
       last = 0;
-      if (!document.hidden && stage) raf = requestAnimationFrame(tick);
+      if (!document.hidden) raf = requestAnimationFrame(tick);
     };
     window.addEventListener('pointermove', move, { passive: true });
     window.addEventListener('touchstart', touch, { passive: true });
@@ -139,7 +143,8 @@ const CursorDrone = () => {
     <div aria-hidden className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
       <div ref={mark} className="target absolute left-0 top-0 opacity-0"><i /><i /><i /><i /></div>
       <div ref={box} className="absolute left-0 top-0 will-change-transform" style={{ width: SIZE, height: SIZE, transform: 'translate3d(-400px,0,0)' }}>
-        <canvas ref={canvas} className="size-full" />
+        <img ref={still} src={`${BASE}robots/drone.webp`} alt="" className="absolute inset-0 size-full" />
+        <canvas ref={canvas} className="relative size-full" />
       </div>
     </div>
   );
