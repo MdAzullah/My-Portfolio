@@ -327,9 +327,9 @@ const DroneFilm = () => {
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
       {!still && (
-        <div className="relative mx-auto mt-2 hidden max-w-[22rem] md:block">
+        <div className="relative mx-auto mt-2 hidden max-w-[22rem] pt-6 md:block">
           <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
-          <div ref={rail} aria-hidden className="anat-rail mt-6 flex items-center gap-3 text-xs text-mute">
+          <div ref={rail} aria-hidden className="anat-rail flex items-center gap-3 text-xs text-mute">
             <span>Assembled</span>
             <span className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-line">
               <span className="absolute inset-0 origin-left bg-signal" style={{ transform: 'scaleX(var(--p, 0))' }} />

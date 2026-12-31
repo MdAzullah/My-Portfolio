@@ -117,7 +117,7 @@ const Dog = ({ className }: { className?: string }) => {
       if (!e.isIntersecting) return;
       io.disconnect();
       begin().catch(() => {}); // no WebGL or no network: the page works without the dog
-    }, { rootMargin: '600px' });
+    }, { rootMargin: '3500px' });
     io.observe(cv);
     window.addEventListener('pointermove', move, { passive: true });
     return () => {

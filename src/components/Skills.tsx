@@ -39,7 +39,7 @@ const Skills = () => {
         if (gone) a.dispose();
         else arm.current = a;
       }).catch(() => {});
-    }, { rootMargin: '600px' });
+    }, { rootMargin: '4000px' });
     io.observe(el);
     return () => {
       gone = true;

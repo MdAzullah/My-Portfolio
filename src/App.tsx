@@ -32,8 +32,8 @@ function App() {
   useEffect(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches || modest()) return;
     let here = true;
-    // the 3D code is large: it is fetched and started only once the visitor pauses, never mid-scroll
-    void heroLanded.then(() => quietMoment(1200)).then(() => here && setCanFly(true)); // visitors usually start scrolling right after the landing
+    // the 3D code is large: it is fetched and started at the first short pause after the landing
+    void heroLanded.then(() => quietMoment(300)).then(() => here && setCanFly(true));
     return () => {
       here = false;
     };

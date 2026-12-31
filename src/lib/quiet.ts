@@ -9,14 +9,16 @@ for (const type of ['scroll', 'wheel', 'touchmove', 'keydown'] as const) addEven
 
 const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 50));
 
-export function quietMoment(calm = 450): Promise<void> {
+/** Resolves after `calm` ms without scrolling, or after `most` ms at the latest: a visitor who never stops scrolling still gets the robots. */
+export function quietMoment(calm = 300, most = 900): Promise<void> {
   const asked = performance.now(); // stillness before the request does not count: the visitor may be about to scroll
   return new Promise((done) => {
     const still = () => performance.now() - Math.max(lastActivity, asked);
     const check = () => {
+      if (performance.now() - asked >= most) return done();
       const wait = calm - still();
       if (wait > 0) setTimeout(check, wait);
-      else idle(() => (still() >= calm ? done() : check())); // scrolling resumed meanwhile: wait again
+      else idle(() => (still() >= calm || performance.now() - asked >= most ? done() : check())); // scrolling resumed meanwhile: wait again
     };
     check();
   });
