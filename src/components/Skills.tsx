@@ -6,6 +6,8 @@ import Section from './Section';
 
 const BOX = 'flex h-11 w-full items-center px-3 py-2 text-left font-display text-base sm:p-3 sm:text-lg font-semibold uppercase leading-tight sm:h-20 sm:items-end';
 
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect; // React warns about the second one while the page is prepared in Node
+
 /** Is there an arm on this device? */
 const withArm = () => !modest() && !reducedMotion();
 const wide = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -85,7 +87,7 @@ const Skills = () => {
     const g = ghost.current;
     if (g) g.style.transform = `translate(${ghostAt.current.x - ghostAt.current.w / 2}px, ${ghostAt.current.y}px)`;
   };
-  useLayoutEffect(placeGhost, [held]);
+  useBeforePaint(placeGhost, [held]);
 
   const pick = (i: number, button: HTMLElement) => {
     if (i === chosen) return;

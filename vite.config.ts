@@ -15,7 +15,8 @@ function prerender(): Plugin {
     transformIndexHtml: {
       order: 'post', // after Vite has rewritten the addresses in index.html; those in the prepared page are already right
       async handler(html, { server }) {
-        const s = server ?? (await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } }));
+        // own cache folder: with the shared one, building would delete the files a running `npm run dev` needs for the robots
+        const s = server ?? (await createServer({ cacheDir: 'node_modules/.vite-prerender', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } }));
         try {
           const { page } = (await s.ssrLoadModule('/src/prerender.tsx')) as { page: () => string };
           const css = server && ((await s.ssrLoadModule('/src/index.css?inline')) as { default: string }).default;
