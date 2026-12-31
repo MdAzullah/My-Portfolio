@@ -120,7 +120,7 @@ class Clip {
 
 const DroneFilm = () => {
   const [still] = useState(wantsStill);
-  const [size] = useState(() => (modest() || (Math.min(window.innerWidth, window.innerHeight) < 768 && window.devicePixelRatio < 1.8) ? 'sm' : 'lg'));
+  const [size] = useState(() => (typeof window !== 'undefined' && (modest() || (Math.min(window.innerWidth, window.innerHeight) < 768 && window.devicePixelRatio < 1.8)) ? 'sm' : 'lg'));
   const dir = `${BASE}drone/${size}`;
   const box = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLCanvasElement>(null);
@@ -344,7 +344,7 @@ const DroneFilm = () => {
     <div className="film-track relative min-w-0">
       <div className="film-hold">
       <div ref={box} className="drone-film relative mx-auto aspect-[6/5] w-full" role="group" aria-label="Quadcopter on a landing pad and its parts (illustrative 3D model)">
-        <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" />
+        <img src={still ? `${dir}/anat/${ANAT - 1}.webp` : `${dir}/plates/000.webp`} alt="" className="film-layer" {...{ fetchpriority: 'high' }} />
         {!still && <img ref={shade} src={`${dir}/plates/001.webp`} alt="" className="film-layer opacity-0" />}
         <canvas ref={main} aria-hidden className="film-layer" />
         <svg className="absolute inset-0 size-full" aria-hidden>

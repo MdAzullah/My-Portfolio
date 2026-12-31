@@ -1,3 +1,10 @@
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+/* the heading font, Barlow Condensed, is put into the page itself by vite.config.ts */
+/* until Barlow has arrived: Arial made as wide and as tall as Barlow, so nothing moves when it changes */
+@font-face { font-family: 'Barlow Fallback'; src: local('Arial'), local('Roboto'), local('Helvetica'); size-adjust: 97%; ascent-override: 103%; descent-override: 20.6%; line-gap-override: 0%; }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
