@@ -5,6 +5,23 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" />
+    <script>
+      // The arriving drone is the first thing people wait for: choose its side and start the download now, before the app's code arrives.
+      // Same rules as src/lib/device.ts. Used by src/components/DroneFilm.tsx.
+      (function () {
+        var c = navigator.connection || {}, slow = c.saveData || /2g$/.test(c.effectiveType || '');
+        if (slow || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.fetch) return;
+        var small = navigator.deviceMemory <= 2 || (Math.min(innerWidth, innerHeight) < 768 && devicePixelRatio < 1.8);
+        var side = ['left', 'right', 'top', 'bottom'][Math.floor(Math.random() * 4)], born = performance.now();
+        var url = '%BASE_URL%drone/' + (small ? 'sm/' : 'lg/') + side + '.mp4';
+        var film = fetch(url).then(function (r) {
+          if (!r.ok || (r.headers.get('content-type') || '').indexOf('video')) throw new Error('flight ' + r.status);
+          return r.blob();
+        }).then(function (b) { return { blob: b, took: performance.now() - born }; });
+        film.catch(function () {});
+        window.__flight = { side: side, url: url, film: film };
+      })();
+    </script>
     <title>Mohammed Azizullah | UAV Systems Engineer</title>
     <meta name="theme-color" content="#E8EBEC" />
     <meta name="description" content="Mohammed Azizullah, UAV Systems Engineer Intern at Enord: ArduPilot firmware, ROS 2 simulation, RTK GPS navigation and flight-log analysis." />

@@ -12,7 +12,7 @@ void main(){
   gl_FragColor = vec4(min(c, vec3(a)), a);
 }`;
 
-export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: AbortSignal): AlphaVideo {
+export function alphaVideo(canvas: HTMLCanvasElement, from: string | Promise<Blob>, signal: AbortSignal): AlphaVideo {
   const video = document.createElement('video');
   // the WebGL context is made only once the video has arrived, in an idle slot: creating it costs time the first page load should not pay
   let gl: WebGLRenderingContext | null = null;
@@ -33,7 +33,7 @@ export function alphaVideo(canvas: HTMLCanvasElement, url: string, signal: Abort
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const start = async () => {
-    await loadVideo(video, url, signal);
+    await loadVideo(video, from, signal);
     await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 500 }) : setTimeout(r, 0)));
     /** Lets the page draw and scroll between the slow steps; stops if the flight was skipped meanwhile. */
     const pause = async () => {

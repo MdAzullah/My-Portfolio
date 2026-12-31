@@ -3,7 +3,7 @@ import { BASE } from '../data/content';
 import anchors from '../data/droneAnchors.json';
 import { markLanded } from '../lib/heroLanded';
 import { alphaVideo } from '../lib/alphaVideo';
-import { loadVideo } from '../lib/loadVideo';
+import { fetchVideo, loadVideo } from '../lib/loadVideo';
 import { modest, reducedMotion, verySlow } from '../lib/device';
 
 /**
@@ -17,7 +17,7 @@ const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const FLIGHT = 3.3; // seconds
 const CUT = 0.68; // share of the picture height kept in the flight video (encode-flight.mjs)
 const ANAT = 110;
-const PATIENCE = 6000; // ms: after this the drone is shown standing on the pad instead of an empty pad
+const PATIENCE = 11000; // ms: after this the drone is shown standing on the pad instead of an empty pad
 const AHEAD = 10; // frames decoded in advance; decoded frames are large, so only a few are kept
 
 /** at: frame of the anatomy where the part has clearly come off. x/y: label position in percent of the picture. */
@@ -29,6 +29,7 @@ const LABELS = [
   { part: 'battery', name: 'Power', note: 'Battery and distribution', at: 60, x: 0, y: 72, right: false },
   { part: 'camera', name: 'Camera', note: 'Stabilised gimbal', at: 70, x: 100, y: 72, right: true },
 ] as const;
+type Early = { side: (typeof SIDES)[number]; url: string; film: Promise<{ blob: Blob; took: number }> };
 const track = anchors as Record<string, number[][]>;
 
 /** Show one still picture in place of the film. */
@@ -73,7 +74,7 @@ class Clip {
     await Promise.all(Array.from({ length: lanes }, async () => {
       for (let i = order.shift(); i !== undefined && !this.signal.aborted; i = order.shift()) {
         try {
-          const r = await fetch(`${this.dir}/${String(i).padStart(3, '0')}.webp`, { signal: this.signal });
+          const r = await fetch(`${this.dir}/${String(i).padStart(3, '0')}.webp`, { signal: this.signal, priority: 'low' } as RequestInit); // the robots' files may overtake
           if (r.ok) this.blobs[i] = await r.blob();
         } catch {
           /* lost picture: its neighbour is shown */
@@ -176,11 +177,19 @@ const DroneFilm = () => {
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const abort = new AbortController();
-    const side = SIDES[Math.floor(Math.random() * SIDES.length)];
+    const early = (window as Window & { __flight?: Early }).__flight; // download begun by index.html
+    const side = early?.side ?? SIDES[Math.floor(Math.random() * SIDES.length)];
     const drift = Math.random() * 2 - 1; // where along that side it appears
-    const fly = alphaVideo(pl, `${dir}/${side}.mp4`, abort.signal);
+    const flightUrl = `${dir}/${side}.mp4`;
+    const asked = performance.now();
+    const film = early?.url === flightUrl ? early.film : fetchVideo(flightUrl, abort.signal).then((blob) => ({ blob, took: performance.now() - asked }));
+    const fly = alphaVideo(pl, film.then((f) => f.blob), abort.signal);
     let flight: 'loading' | 'ready' | 'failed' = 'loading';
     const land = document.createElement('video');
+    // one after the other: the landing downloads while the drone is already flying
+    let touchdown = false;
+    const landing = film.then(({ blob, took }) => fetchVideo(`${dir}/land.mp4`, abort.signal).then((b) => ({ b, blob, took })));
+    const landLoaded = loadVideo(land, landing.then((l) => l.b), abort.signal);
     const anat = new Clip(`${dir}/anat`, ANAT, abort.signal);
     const pin = root.closest<HTMLElement>('.hero-pin')!;
     const lane = root.closest<HTMLElement>('.film-track')!;
@@ -189,6 +198,7 @@ const DroneFilm = () => {
     // refreshed further down the page: no arrival, the drone already stands on the pad
     let stage: 'wait' | 'fly' | 'land' | 'scroll' = 'wait';
     let time = 0;
+    let hover = 0;
     let pos = 0; // anatomy frame, fractional
     let vel = 0;
     let shown = -1;
@@ -265,8 +275,15 @@ const DroneFilm = () => {
         pl.style.visibility = 'visible';
         if (shade.current) shade.current.style.opacity = String(smooth(clamp((u - 0.55) / 0.45)));
         if (u === 1 || fly.video.ended) {
-          stage = 'land';
-          land.play().catch(settle);
+          if (touchdown) {
+            stage = 'land';
+            land.play().catch(settle);
+          } else {
+            // slow network: hover above the pad until the landing has arrived
+            hover += dt;
+            pl.style.transform = `translate3d(${Math.sin(hover * 1.3) * 2}px, ${Math.sin(hover * 2.1) * 4}px, 0)`;
+            if (hover > 4) settle();
+          }
         }
       } else if (stage === 'land') {
         land.playbackRate = hurry;
@@ -304,21 +321,24 @@ const DroneFilm = () => {
       else last = 0;
     };
     // what is needed first downloads first
-    Promise.all([fly.ready, loadVideo(land, `${dir}/land.mp4`, abort.signal)]).then(async () => {
-      // first use of a video on a canvas is slow: do it now, unseen, and not at the moment of touchdown
-      cv.style.visibility = 'hidden';
-      draw(land);
+    landLoaded.then(() => {
+      // first use of a video on a canvas is slow: do it on a spare canvas, not at the moment of touchdown
+      const spare = document.createElement('canvas');
+      spare.width = spare.height = 16;
+      spare.getContext('2d')?.drawImage(land, 0, 0, 16, 16);
+      touchdown = true;
+      void anat.load(4); // the take-apart pictures arrive during the flight, ready for the first scroll
+    }, () => {}); // lost: after hovering, the drone is simply on the pad
+    Promise.all([fly.ready, film]).then(async ([, { took }]) => {
+      // the landing takes about 0.56 of the flight's download time and has 3.3 s: on slow networks leave a little later
+      await Promise.race([landLoaded.catch(() => {}), new Promise((r) => setTimeout(r, Math.max(0, took * 0.6 - FLIGHT * 1000)))]);
       pl.style.opacity = '0.01';
       pl.style.visibility = 'visible';
       await steady();
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      shown = -1; // if the scroll picture was already drawn, draw it again
-      cv.style.visibility = '';
       pl.style.visibility = 'hidden';
       pl.style.opacity = '';
       if (abort.signal.aborted || stage !== 'wait') return; // skipped by scrolling meanwhile
       flight = 'ready';
-      void anat.load(3); // the take-apart pictures arrive during the flight, ready for the first scroll
     }, () => (flight = 'failed'));
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;

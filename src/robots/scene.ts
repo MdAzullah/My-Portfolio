@@ -58,6 +58,7 @@ async function start(canvas: HTMLCanvasElement, options: StageOptions, signal: A
     throw new Error('robot');
   }
   let busy = false;
+  let drew = 0;
   let after: (() => void) | undefined;
   worker.onmessage = () => {
     busy = false;
@@ -66,7 +67,9 @@ async function start(canvas: HTMLCanvasElement, options: StageOptions, signal: A
   return {
     fit: (w, h, scale) => send({ type: 'fit', w, h, scale }),
     draw(pose, drawn) {
-      if (busy) return;
+      const now = performance.now();
+      if (busy || (!drawn && now - drew < 12)) return; // fast screens: the model itself needs no more than 60 to 80 pictures a second; saves battery
+      drew = now;
       busy = true;
       after = drawn;
       send({ type: 'draw', pose });

@@ -1,5 +1,5 @@
 import { about, experience, profile } from '../data/content';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { heroLanded } from '../lib/heroLanded';
 import { modest } from '../lib/device';
 import Section from './Section';
@@ -56,6 +56,13 @@ const Facts = () => (
 
 const showDog = !modest();
 
+/** Only in the browser: the page prepared in advance keeps its place free. */
+const DogStrip = () => {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  return <div className="mt-6 h-52 md:mt-auto md:h-64">{here && <Suspense fallback={null}><Dog className="h-full" /></Suspense>}</div>;
+};
+
 const About = () => (
   <Section id="about" title="About" tone="panel">
     <div className="grid gap-12 md:grid-cols-[1fr_19rem] md:gap-x-10 lg:grid-cols-[1fr_21rem] lg:gap-x-16">
@@ -63,7 +70,7 @@ const About = () => (
         <div className="max-w-[65ch] space-y-5 text-lg leading-relaxed text-ink/85 lg:text-xl lg:leading-relaxed">
           {about.map((p) => <p key={p}>{p}</p>)}
         </div>
-        {showDog && <div className="mt-6 h-52 md:mt-auto md:h-64"><Suspense fallback={null}><Dog className="h-full" /></Suspense></div>}
+        {showDog && <DogStrip />}
       </div>
       <div className="w-full max-w-[22rem]"><Facts /></div>
     </div>
