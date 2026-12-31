@@ -8,6 +8,38 @@ const BOX = 'flex h-11 w-full items-center px-3 py-2 text-left font-display text
 
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect; // React warns about the second one while the page is prepared in Node
 
+/**
+ * Moves the page along with the carried box, so the visitor travels with the arm from the list to the work plate.
+ * Tied to the box's own path: same start, same speed, same stop. Ends with the plate in the middle of the screen.
+ */
+function follow(from: Point, to: Point, dock: HTMLElement, plate: HTMLElement) {
+  const HEAD = window.innerWidth < 768 ? 104 : 68; // fixed header
+  const r = plate.getBoundingClientRect();
+  const d = dock.getBoundingClientRect();
+  const room = window.innerHeight - HEAD;
+  const middle = HEAD + Math.max(0, (room - r.height) / 2); // where the plate's top should end
+  const seen = wide() ? d.top > HEAD && d.bottom < window.innerHeight - 40 : r.top >= HEAD && r.bottom <= window.innerHeight;
+  // a plate taller than the screen: keep some space above, the hand comes down there
+  const way = seen ? 0 : r.top - Math.max(middle, Math.min(HEAD + 90, window.innerHeight * 0.3));
+  const start = window.scrollY;
+  const across = Math.abs(to.x - from.x) > Math.abs(to.y - from.y);
+  let k = 0;
+  let on = Math.abs(way) > 4;
+  const stop = () => {
+    on = false;
+    for (const type of ['wheel', 'touchstart', 'keydown'] as const) removeEventListener(type, stop);
+  };
+  if (on) for (const type of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(type, stop, { passive: true }); // the visitor takes over
+  return {
+    move(p: Point) {
+      if (!on) return;
+      k = Math.max(k, Math.min(1, across ? (p.x - from.x) / (to.x - from.x) : (p.y - from.y) / (to.y - from.y)));
+      window.scrollTo({ top: start + way * k, behavior: 'instant' });
+    },
+    stop,
+  };
+}
+
 /** Is there an arm on this device? */
 const withArm = () => !modest() && !reducedMotion();
 const wide = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -28,6 +60,8 @@ const Skills = () => {
   const ghostAt = useRef<Point & { w: number }>({ x: 0, y: 0, w: 0 });
   const arm = useRef<ArmHandle | null>(null);
   const carriage = useRef<HTMLDivElement>(null);
+  const early = useRef<(() => void) | null>(null);
+  const broken = useRef(false);
   const rail = useRef<HTMLDivElement>(null);
   const still = useRef<HTMLImageElement>(null);
   const [hasArm] = useState(withArm);
@@ -76,8 +110,14 @@ const Skills = () => {
         return { x: r.left + r.width / 2 - c.left, y: r.bottom - c.top - 26 };
       }, gone.signal)).then((a) => {
         if (gone.signal.aborted) a.dispose();
-        else arm.current = a;
-      }).catch(() => {});
+        else {
+          arm.current = a;
+          early.current?.(); // chosen while the arm was still loading
+        }
+      }).catch(() => {
+        broken.current = true;
+        early.current?.();
+      });
     }, { rootMargin: '2500px' });
     io.observe(el);
     return () => {
@@ -98,10 +138,25 @@ const Skills = () => {
   const pick = (i: number, button: HTMLElement) => {
     if (i === chosen) return;
     setChosen(i);
+    early.current = null;
+    if (!arm.current && hasArm && !broken.current) {
+      const go = () => {
+        if (early.current !== go) return; // another skill was chosen meanwhile
+        early.current = null;
+        carry(i, button);
+      };
+      early.current = go;
+      setTimeout(go, 6000); // never keep the visitor waiting longer
+    } else carry(i, button);
+  };
+
+  const carry = (i: number, button: HTMLElement) => {
     const a = arm.current;
     const cv = canvas.current;
-    if (!a || !cv || !cv.clientWidth || !dock.current) {
+    const plate = dock.current?.parentElement;
+    if (!a || !cv || !cv.clientWidth || !dock.current || !plate) {
       setDocked(i);
+      if (!wide()) dock.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
     const c = cv.getBoundingClientRect();
@@ -111,19 +166,23 @@ const Skills = () => {
     };
     const from = top(button);
     const w = button.offsetWidth;
+    const to = top(dock.current);
+    let trip: ReturnType<typeof follow> | null = null;
     a.run({
       from,
-      to: top(dock.current),
+      to,
       onGrab: () => {
-        if (!wide()) dock.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // small screens: keep the panel in view
+        trip = follow(from, to, dock.current!, plate);
         ghostAt.current = { ...from, w };
         setHeld(i);
       },
       onMove: (p) => {
         ghostAt.current = { ...p, w };
         placeGhost();
+        trip?.move(p);
       },
       onDrop: () => {
+        trip?.stop();
         setHeld(null);
         setDocked(i);
       },
