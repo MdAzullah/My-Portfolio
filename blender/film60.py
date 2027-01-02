@@ -8,7 +8,7 @@ from mathutils import Quaternion
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'drone.py'), encoding='utf8').read()
 exec(src[:src.index("if VIEW == 'anatomy'")])
-SHOT = VIEW; COUNT = {'land': 60, 'anat': 110, 'plates': 2}.get(SHOT, 80)
+SHOT = VIEW; COUNT = {'takeoff': 64, 'land': 60, 'anat': 110, 'plates': 2}.get(SHOT, 80)
 if len(a) < 6: FRAMES = [0, COUNT - 1]
 bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
 ease = lambda t: (1 - cos(pi * min(1, max(0, t)))) / 2
@@ -55,6 +55,13 @@ if SHOT in ('left', 'right', 'top', 'bottom'):
         key(root, 'location', f); key(root, 'rotation_quaternion', f)
         spin(FULL * (COUNT - 1 - f) + 0.0)
         for o in blades: key(o, 'rotation_euler', f)
+elif SHOT == 'takeoff':  # from standing still on the pad to the hover where 'land' begins
+    speed = lambda f: FULL * seg(f, 0, 32); turned = 0.0
+    for f in range(-1, COUNT + 1):
+        q = min(1, max(0, (f - 25) / 37)); rise = q ** 3 * (q * (6 * q - 15) + 10); air = sin(pi * q)
+        root.location = (0, 0, HOVER * rise); root.rotation_quaternion = Quaternion(side, radians(1.1) * sin((f - 25) / 5.5) * air) @ Quaternion(flat, radians(1.4) * sin((f - 25) / 7) * air)
+        key(root, 'location', f); key(root, 'rotation_quaternion', f); spin(-turned); turned += speed(max(0, f)) if f >= 0 else 0
+        for o in blades: key(o, 'rotation_euler', f)
 elif SHOT == 'land':
     speed = lambda f: FULL * (1 - seg(f, 27, 58)) if f < 58 else 0
     left = [0.0] * (COUNT + 1)
@@ -94,7 +101,7 @@ fl_ = next(o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials 
 c.adaptive_threshold = 0.05; c.max_bounces = 4; c.denoising_use_gpu = True; c.denoising_prefilter = 'FAST'; r.use_persistent_data = True; r.use_motion_blur = SHOT != 'anat' and SHOT != 'plates'; r.motion_blur_shutter = 0.6
 r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; os.makedirs(OUT, exist_ok=True)
 if flying: c.samples = 18; c.denoising_quality = 'BALANCED'  # fast and motion-blurred: finer settings do not show
-TIMES = [(n, n / 2) for n in range(119)] if SHOT == 'land' else [(n, n * 0.4) for n in range(198)]  # land is keyed at 30, flights at 24
+TIMES = [(n, n / 2) for n in range(127 if SHOT == 'takeoff' else 119)] if SHOT in ('land', 'takeoff') else [(n, n * 0.4) for n in range(198)]  # land is keyed at 30, flights at 24
 for n, tm in TIMES:
     out = f'{OUT}/f{n:04d}.png'
     if os.path.exists(out): continue
