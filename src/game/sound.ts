@@ -21,6 +21,18 @@ export function hum() {
       soft.frequency.setTargetAtTime(500 + effort * 1300, t, 0.1);
       out.gain.setTargetAtTime(0.012 + effort * 0.03, t, 0.1);
     },
+    /** Radio beacon: higher the closer. */
+    beep(signal: number) {
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = 620 + signal * 700;
+      g.gain.setValueAtTime(0.05, t);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.12);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.13);
+    },
     stop: () => void ctx.close(),
   };
 }

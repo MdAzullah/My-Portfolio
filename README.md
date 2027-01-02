@@ -13,7 +13,7 @@ Portfolio of a UAV Systems Engineer: ArduPilot firmware, ROS 2 simulation, RTK G
 
 - **Home:** a drone flies in from a random side, lands on an H pad, and comes apart as you scroll
 - **Click to fly:** select the assembled drone and it takes off, hovers and lands again
-- **Fly it yourself:** a 3D flight game with nine gates, a battery and a landing; keyboard (W/S up and down, A/D turn, arrows fly) or two touch sticks (`src/game/`)
+- **Fly it yourself:** a 3D flight simulator (`src/game/`) with free flight, gate race, delivery, search and rescue, and inspection; calm or sport, day or sunset, wind. Keyboard (W/S up and down, A/D turn, arrows fly), game controller, drone transmitter by USB, or two touch sticks
 - **Drone parts:** select a part of the taken-apart drone and it grows to the middle of the screen, with details, and can be turned by dragging
 - **About:** a robot dog that walks and looks towards the cursor
 - **Projects:** a short film for each of the six projects
