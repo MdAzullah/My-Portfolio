@@ -71,6 +71,24 @@
   }
   @media (prefers-reduced-motion: reduce) { .part-details::backdrop { animation: none; } .part-card { transition: none; } }
 
+  /* flight game */
+  .game { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #E4EAEC; color: #14191C; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .game-pill { @apply flex h-12 items-center gap-2 rounded-full bg-white px-4 text-sm; }
+  @media (max-width: 700px) { .game-pill { height: 2.6rem; padding-inline: 0.85rem; gap: 0.4rem; } }
+  .game-pill b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .game-pill span:not([class]) { color: #526068; }
+  .game-card { @apply w-full max-w-[27rem] rounded-card bg-white p-6 text-center md:p-8; }
+  .game kbd { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; margin-right: 0.25rem; padding-inline: 0.4rem; border-radius: 0.5rem; background: #14191C; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 500; }
+  .game-wait { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(228, 234, 236, 0.7); }
+  .game-aim { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .game-aim b { position: absolute; left: 0; top: 0.9rem; transform: translateX(-50%); white-space: nowrap; border-radius: 99px; background: #14191C; color: #fff; padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .game-aim i { position: absolute; left: -0.9rem; top: -0.9rem; width: 1.8rem; height: 1.8rem; display: none; }
+  .game-aim[data-out='true'] i { display: block; }
+  .game-aim i::before { content: ''; position: absolute; left: 50%; top: -0.35rem; border: 0.7rem solid transparent; border-top: 0; border-bottom: 1.05rem solid #FF6A13; transform: translateX(-50%); }
+  .stick { position: relative; width: 8.6rem; height: 8.6rem; border-radius: 50%; background: rgba(255, 255, 255, 0.72); display: grid; place-items: center; touch-action: none; }
+  .stick-knob { width: 3.6rem; height: 3.6rem; border-radius: 50%; background: #14191C; pointer-events: none; }
+  .stick-label { position: absolute; bottom: calc(100% + 0.4rem); font-size: 0.8rem; font-weight: 500; color: #526068; white-space: nowrap; pointer-events: none; }
+
   /* cards rise a little as they enter the screen; the browser runs this by itself, without code */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
@@ -110,8 +128,8 @@
   }
   /* sections below the first screen: not laid out or painted until lowerPart.ts says so. --h: their usual height without padding, so the scrollbar is right */
   .top-first .later:not([data-drawn]) { content-visibility: auto; contain-intrinsic-size: auto var(--h, 1200px); }
-  #about { --h: 1321px; } #projects { --h: 3669px; } #experience { --h: 1809px; } #skills { --h: 1136px; } #contact { --h: 1044px; }
-  @media (min-width: 768px) { #about { --h: 1391px; } #projects { --h: 2651px; } #experience { --h: 1311px; } #contact { --h: 1038px; } }
+  #about { --h: 1321px; } #projects { --h: 3669px; } #experience { --h: 1809px; } #skills { --h: 1136px; } #contact { --h: 1044px; } #fly { --h: 580px; }
+  @media (min-width: 768px) { #fly { --h: 710px; } #about { --h: 1391px; } #projects { --h: 2651px; } #experience { --h: 1311px; } #contact { --h: 1038px; } }
   @media (min-width: 1024px) { #about { --h: 1096px; } #projects { --h: 2054px; } #experience { --h: 991px; } #skills { --h: 616px; } #contact { --h: 599px; } }
 
   .hero-stage { background: #E8EAEC; overflow: clip; } /* flat on purpose: the drone frames carry this colour at their edges */

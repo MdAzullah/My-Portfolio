@@ -7,6 +7,7 @@ import Skills from './components/Skills';
 import Experience from './components/Experience';
 import Projects from './components/Projects';
 import Contact from './components/Contact';
+import Fly from './components/Fly';
 import { profile, SECTIONS } from './data/content';
 import { heroLanded } from './lib/heroLanded';
 import { drawLowerPart } from './lib/lowerPart';
@@ -57,6 +58,7 @@ function App() {
         <Suspense><Projects /></Suspense>
         <Suspense><Experience /></Suspense>
         <Suspense><Skills /></Suspense>
+        <Suspense><Fly /></Suspense>
         <Suspense><Contact /></Suspense>
       </main>
       <footer className="px-4 pb-28 pt-6 text-sm text-mute sm:px-6 md:px-10 md:pb-10">

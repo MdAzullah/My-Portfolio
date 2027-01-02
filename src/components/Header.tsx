@@ -40,7 +40,7 @@ const Header = ({ active, drone }: { active: string; drone: { off: boolean; togg
         <ul className="mx-auto flex max-w-md justify-between rounded-full bg-ink p-1.5">
           {links.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={`flex h-11 items-center rounded-full px-[clamp(0.45rem,2.6vw,0.9rem)] text-[clamp(0.72rem,3.35vw,0.875rem)] font-medium transition-colors ${active === s.id ? 'bg-safety text-ink' : 'text-ground/80'}`}>{s.label}</a>
+              <a href={`#${s.id}`} aria-current={active === s.id ? 'location' : undefined} className={`flex h-11 items-center rounded-full px-[clamp(0.32rem,2vw,0.85rem)] text-[clamp(0.7rem,3.2vw,0.875rem)] font-medium max-[359px]:px-1.5 max-[359px]:text-[0.68rem] max-[359px]:tracking-[-0.02em] transition-colors ${active === s.id ? 'bg-safety text-ink' : 'text-ground/80'}`}>{s.label}</a>
             </li>
           ))}
         </ul>
