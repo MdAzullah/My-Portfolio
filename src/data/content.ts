@@ -91,5 +91,6 @@ export const SECTIONS = [
   { id: 'projects', label: 'Projects' },
   { id: 'experience', label: 'Experience' },
   { id: 'skills', label: 'Skills' },
+  { id: 'fly', label: 'Fly' },
   { id: 'contact', label: 'Contact' },
 ] as const;

@@ -13,13 +13,16 @@ import { modest, smallPictures, reducedMotion, verySlow } from '../lib/device';
  * Hero drone, rendered in Blender (Portfolio-3D/film2.py):
  *  1. it flies in from a random side of the page: a transparent video, moved across the page here,
  *  2. it lands on the H pad and the propellers stop,
- *  3. scrolling then takes it apart, and scrolling back puts it together.
+ *  3. scrolling then takes it apart, and scrolling back puts it together,
+ *  4. a click on the assembled drone lets it take off, hover for a moment and land again.
  * The anatomy follows the scroll through a spring, so wheel steps never show as jerks.
  */
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const FLIGHT = 3.3; // seconds
 const CUT = 0.68; // share of the picture height kept in the flight video (encode-flight.mjs)
 const ANAT = 110;
+const HOVER = 4.5; // seconds in the air after a click
+const HOVER_PICS = 6; // half a turn of the propellers
 const PATIENCE = 11000; // ms: after this the drone is shown standing on the pad instead of an empty pad
 const AHEAD = 10; // frames decoded in advance; decoded frames are large, so only a few are kept
 
@@ -154,6 +157,8 @@ const DroneFilm = () => {
   const rail = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLParagraphElement>(null);
+  const float = useRef<HTMLCanvasElement>(null);
+  const go = useRef<HTMLButtonElement>(null);
   const placed = useRef(0); // anatomy picture on screen now
   const [open, setOpen] = useState<PartId | null>(null); // part shown large
 
@@ -245,12 +250,25 @@ const DroneFilm = () => {
     const held = lane.firstElementChild as HTMLElement;
 
     // refreshed further down the page: no arrival, the drone already stands on the pad
-    let stage: 'wait' | 'fly' | 'land' | 'scroll' = 'wait';
+    let stage: 'wait' | 'fly' | 'land' | 'scroll' | 'up' | 'hover' = 'wait';
     let time = 0;
     let hover = 0;
     let pos = 0; // anatomy frame, fractional
     let vel = 0;
     let shown = -1;
+    let restful = false;
+    // take-off on a click
+    const hov = float.current!;
+    const air = hov.getContext('2d')!;
+    const start = go.current!;
+    const up = document.createElement('video');
+    const pics: ImageBitmap[] = [];
+    let lift: Promise<void> | null = null; // its files
+    let canLift = false;
+    let wish = false; // clicked
+    let lifted = false; // this landing follows a take-off
+    let home = 0; // scroll position at the click
+    let aloft = 0; // seconds of hovering so far
     let mix = 1; // below 1: blending from the landing video into the first picture
     const born = performance.now();
     let from = { x: 0, y: 0, scale: 1, arc: 0 };
@@ -277,8 +295,38 @@ const DroneFilm = () => {
       return clamp((window.innerHeight * 0.7 - (r.top + r.height / 2)) / (window.innerHeight * 0.34));
     };
     /** The drone on the pad, taken apart by the scroll from here on. */
+    /** Files of the take-off: after everything the scroll needs, or as soon as the pointer comes near. */
+    const loadLift = () => (lift ??= (async () => {
+      await Promise.all([
+        loadVideo(up, `${dir}/takeoff.mp4`, abort.signal),
+        ...Array.from({ length: HOVER_PICS }, async (_, i) => {
+          const r = await fetch(`${dir}/hover/${i}.webp`, { signal: abort.signal });
+          pics[i] = await createImageBitmap(await r.blob());
+        }),
+        touchdown ? null : loadVideo(land, `${dir}/land.mp4`, abort.signal), // the arrival was skipped
+      ]);
+      hov.width = pics[0].width;
+      hov.height = pics[0].height;
+      canLift = true;
+    })().catch(() => {})); // lost: the drone stays on its pad
+    /** Hovering: the propellers turn in the pictures, the drifting and leaning is done here. */
+    const float_ = (now: number) => {
+      const t = aloft;
+      const e = smooth(clamp(t / 0.8)) * smooth(clamp((HOVER - t) / 0.8)); // starts and ends exactly where the films meet
+      air.clearRect(0, 0, hov.width, hov.height);
+      air.drawImage(pics[Math.floor(now / 16.7) % HOVER_PICS], 0, 0);
+      const x = Math.sin(t * 1.25) * 1.5 + Math.sin(t * 2.9) * 0.3;
+      const y = Math.sin(t * 1.9) * 1.6 - 1.2;
+      hov.style.transform = `translate3d(${x * e}%, ${y * e}%, 0) rotate(${Math.cos(t * 1.25) * 1.1 * e}deg)`;
+      hov.style.visibility = 'visible';
+    };
     const settle = () => {
       stage = 'scroll';
+      shown = -1;
+      lifted = wish = false;
+      up.pause();
+      hov.style.visibility = 'hidden';
+      void anat.load().then(loadLift);
       markLanded();
       pl.style.visibility = 'hidden';
       fly.dispose();
@@ -293,7 +341,7 @@ const DroneFilm = () => {
       raf = 0;
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
-      const hurry = window.scrollY - below > 40 + below ? 2.4 : 1; // already scrolling: land quickly
+      const hurry = (lifted ? Math.abs(window.scrollY - home) > 60 : window.scrollY - below > 40 + below) ? 2.4 : 1; // already scrolling: land quickly
       if (stage === 'wait') {
         if (!seen && window.scrollY < window.innerHeight * 0.6) {
           /* the pad is mostly below the edge or behind the phone menu: fly when it can be seen */
@@ -343,16 +391,32 @@ const DroneFilm = () => {
             if (hover > 4) settle();
           }
         }
+      } else if (stage === 'up') {
+        up.playbackRate = hurry;
+        if (up.currentTime > 0) draw(up);
+        if (up.ended) {
+          stage = 'hover';
+          aloft = 0;
+          ctx.clearRect(0, 0, cv.width, cv.height); // the pad with the drone's shadow is underneath
+          if (shade.current) shade.current.style.opacity = '1';
+          float_(now);
+        }
+      } else if (stage === 'hover') {
+        aloft = hurry > 1 ? Math.max(aloft + dt, HOVER - 0.8) : aloft + dt;
+        float_(now);
+        if (aloft >= HOVER) {
+          stage = 'land';
+          land.play().catch(settle);
+        }
       } else if (stage === 'land') {
         land.playbackRate = hurry;
         if (land.currentTime > 0 || land.ended) {
           draw(land);
-          pl.style.visibility = 'hidden';
-        }
+          pl.style.visibility = hov.style.visibility = 'hidden';
+        } else if (lifted) float_(now);
         if (land.ended) {
           mix = 0;
           settle();
-          if (hint.current) hint.current.style.opacity = '1';
         }
       } else {
         const goal = wanted() * (ANAT - 1);
@@ -373,7 +437,21 @@ const DroneFilm = () => {
           place(pos);
           progress(pos);
         }
-        if (hint.current && window.scrollY > 60) hint.current.style.opacity = '0';
+        if (wish && canLift && pos < 0.6) {
+          stage = 'up';
+          lifted = true;
+          home = window.scrollY;
+          land.pause();
+          land.currentTime = up.currentTime = 0;
+          up.play().catch(settle);
+        }
+      }
+      // assembled and at rest: it can be started, and the page says so
+      const idle = stage === 'scroll' && pos < 1.5;
+      if (idle !== restful) {
+        restful = idle;
+        start.style.visibility = idle ? 'visible' : 'hidden';
+        if (hint.current) hint.current.style.opacity = idle ? '1' : '0';
       }
       if (visible) raf = requestAnimationFrame(tick);
       else last = 0;
@@ -414,6 +492,13 @@ const DroneFilm = () => {
       if (visible && !raf) raf = requestAnimationFrame(tick);
     }, { threshold: [0, 0.35], rootMargin: window.innerWidth < 768 ? '0px 0px -76px' : '0px' });
     io.observe(root);
+    const ask = () => {
+      wish = true;
+      void loadLift();
+    };
+    const near = () => void loadLift();
+    start.addEventListener('click', ask);
+    start.addEventListener('pointerenter', near);
     place(0);
     return () => {
       abort.abort();
@@ -422,6 +507,10 @@ const DroneFilm = () => {
       cancelAnimationFrame(raf);
       fly.dispose();
       land.pause();
+      up.pause();
+      pics.forEach((p) => p.close());
+      start.removeEventListener('click', ask);
+      start.removeEventListener('pointerenter', near);
       anat.free();
     };
   }, [still, dir, size]);
@@ -453,13 +542,15 @@ const DroneFilm = () => {
             </li>
           ))}
         </ul>
+        {!still && <canvas ref={float} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: '50% 55%' }} />}
+        {!still && <button ref={go} type="button" aria-label="Let the drone take off and hover" className="part-hit" style={{ left: '49%', top: '53%', width: '62%', height: '42%' }} />}
         {/* the parts themselves; the labels above do the same for keyboard and screen reader */}
         {LABELS.map((l) => <button key={l.part} type="button" tabIndex={-1} aria-hidden data-hit={l.part} onClick={() => setOpen(l.part)} className="part-hit" style={{ width: `${l.film[2] + 1}%`, height: `${l.film[3] + 1}%` }} />)}
         {!still && <canvas ref={plane} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 z-20 w-full will-change-transform" style={{ height: `${CUT * 100}%`, transformOrigin: `50% ${50 / CUT}%` }} />}
       </div>
       {!still && (
         <div className="relative mx-auto mt-2 max-w-[22rem] pt-6">
-          <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Scroll to take it apart</p>
+          <p ref={hint} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Select the drone to fly it, scroll to take it apart</p>
           <p ref={tip} className="absolute inset-x-0 -top-1 text-center text-sm text-mute opacity-0 transition-opacity duration-500">Select a part to see it up close</p>
           <div ref={rail} aria-hidden className="anat-rail flex items-center gap-3 text-xs text-mute">
             <span>Assembled</span>
